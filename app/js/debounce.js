@@ -20,6 +20,11 @@
  * Enter (Select) gets only its own cooldown, SELECT_COOLDOWN: a bounced second
  * Enter would otherwise reach the app (e.g. send the SMS) after the first one
  * committed the T9 word.
+ * The soft keys, and Backspace on an empty field (= Back), are drop-only: the
+ * same cooldown and hard gap, but never held in the soft window, so a real
+ * press is never delayed. A bounced SoftRight would otherwise skip a symbols
+ * page, and a bounce on the Backspace that deletes the last character would
+ * arrive on an empty field and leave the app as Back.
  * handleKeyEvent only reads event.type, event.key and event.preventDefault(), and
  * ignores keypress entirely (its switch has only keydown/keyup), so a deferred
  * press can be replayed with a minimal synthetic event.
@@ -101,14 +106,16 @@
   }
 
   // Keys that get the full gap/soft-window/cooldown treatment. Select (Enter)
-  // is handled separately with a cooldown only (see handleEnter); Call/EndCall,
-  // soft keys and other pass-through keys are never dropped.
-  // Backspace-on-empty is handled below.
+  // is handled separately with a cooldown only (see handleEnter). Call/EndCall
+  // and other pass-through keys are never dropped.
   var DEBOUNCE_KEYS = {
     "0": 1, "1": 1, "2": 1, "3": 1, "4": 1, "5": 1, "6": 1, "7": 1, "8": 1, "9": 1,
     "*": 1, "#": 1, "Backspace": 1,
     "ArrowUp": 1, "ArrowDown": 1, "ArrowLeft": 1, "ArrowRight": 1,
   };
+  // Cooldown and hard gap only, never deferred (see the header). Backspace on
+  // an empty field is treated the same way, decided per keydown below.
+  var DROP_ONLY_KEYS = { "SoftLeft": 1, "SoftRight": 1 };
 
   function now(ev) {
     // event.timeStamp is a DOMHighResTimeStamp in ms. Fall back to Date.now().
@@ -121,6 +128,8 @@
   function num(v) { return typeof v === "number" && isFinite(v) ? v : null; }
   function cooldownFor(keypad, O) {
     var mode = keypad && keypad.inputMode;
+    // Typing on the emoji search page is multi-tap: use the abc cooldown.
+    if (keypad && keypad.symbols && keypad.symbols.emojiSearching) mode = "abc";
     var v = mode ? num(O["COOLDOWN_" + mode]) : null;
     if (v === null) v = num(O.COOLDOWN);
     return v === null ? 110 : v;
@@ -153,15 +162,15 @@
     }
 
     // Not a debounced key, or filter off: behave exactly like stock.
-    if (!O.enabled || !DEBOUNCE_KEYS[key]) {
+    if (!O.enabled || !(DEBOUNCE_KEYS[key] || DROP_ONLY_KEYS[key])) {
       return orig.call(keypad, ev);
     }
 
-    // Backspace when the field is empty falls through to the system as Back;
-    // never interfere with that.
-    if (key === "Backspace" && typeof keypad.isInputEmpty === "function" && keypad.isInputEmpty()) {
-      return orig.call(keypad, ev);
-    }
+    // Backspace on an empty field goes to the system as Back: never delay it,
+    // but still drop a repeat within the cooldown / hard gap of the last kept
+    // Backspace (the bounce of the press that deleted the last character).
+    var dropOnly = !!DROP_ONLY_KEYS[key] || (key === "Backspace" && type === "keydown" &&
+      typeof keypad.isInputEmpty === "function" && keypad.isInputEmpty());
 
     function deliver(evt) { return orig.call(keypad, evt); }
     function deferredDown(ts) {
@@ -198,7 +207,7 @@
         return;
       }
 
-      if (gap < O.GAP_SOFT) {
+      if (gap < O.GAP_SOFT && !dropOnly) {
         // Soft window: hold it. If it is released within HOLD_SHORT ms it is a
         // bounce; otherwise deliver it late (still counts as a real/long press).
         st.disp[key] = "defer";

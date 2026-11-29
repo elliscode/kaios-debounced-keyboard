@@ -13,7 +13,8 @@ Output: build/<app>/application.zip     patched + META-INF shim
 Each edit is an exact string replacement that must match exactly once, so a
 different stock build fails loudly instead of being patched in the wrong place.
 
-Usage: python3 tools/build_media_apps.py [gallery] [video]
+Usage: python3 tools/build_media_apps.py [gallery] [video] [system]
+(no arguments: gallery and video; system only when named)
 """
 import hashlib
 import json
@@ -169,6 +170,84 @@ APPS = {
              '(()=>{const h=()=>{videoMediaDB.videodb.removeEventListener("ready",h),videoMediaDB.startOthersEnumerate()};videoMediaDB.videodb.addEventListener("ready",h)})()'),
         ],
     },
+    # The System app (it contains the browser). CAREFUL: a System app that
+    # fails to start can't run the rollback (/tN runs on the System page).
+    # Test on a spare phone. No timing logger, no MediaDB copy.
+    "system": {
+        "deploy_tag": "sdeploy",
+        "recover_tag": "srecover",
+        "edits": [
+            # --- Top Sites: grow by rows of 3 instead of a fixed 6 slots ---
+            ("js/browser_pin_sites_store.js",
+             "  const MAX_PINSITES_NUM = 6;\n",
+             "  const MAX_PINSITES_NUM = 6; // [patched] now the minimum\n"
+             "  const PINSITES_ROW = 3;\n"
+             "  const PINSITES_CAP = 60;\n"),
+            ("js/browser_pin_sites_store.js",
+             """    formatPinSites(sites) {
+      if (sites.length === MAX_PINSITES_NUM) {
+        return sites;
+      }
+
+      const results = new Array(MAX_PINSITES_NUM);
+
+      for (let i = 0; i < results.length; i++) {
+        results[i] = sites[i];
+      }
+
+      return results;
+    }""",
+             """    // [patched] Whole rows of 3, at least 6 slots, at most 60. Empty slots
+    // are null. Trailing empty rows beyond the first 6 slots are dropped.
+    formatPinSites(sites) {
+      const list = [];
+      const src = sites || [];
+      for (let i = 0; i < src.length && i < PINSITES_CAP; i++) {
+        list.push(src[i] || null);
+      }
+      while (list.length > MAX_PINSITES_NUM &&
+             list.slice(-PINSITES_ROW).every((x) => !x) &&
+             list.length - PINSITES_ROW >= MAX_PINSITES_NUM) {
+        list.length -= PINSITES_ROW;
+      }
+      while (list.length < MAX_PINSITES_NUM || list.length % PINSITES_ROW) {
+        list.push(null);
+      }
+      return list;
+    }"""),
+            # Picker: when every slot is taken, offer a new row of 3.
+            ("dist/app.bundle.js",
+             'for(let e=0;e<n.length-i;e++)t.push({type:n[e]?"normal":"empty",num:this.GRID_ROW_ITEMS+t.length+1,pinNum:e,icon:n[e]?n[e].tile:"",data:n[e]});e(t)',
+             'for(let e=0;e<n.length-i;e++)t.push({type:n[e]?"normal":"empty",num:this.GRID_ROW_ITEMS+t.length+1,pinNum:e,icon:n[e]?n[e].tile:"",data:n[e]});'
+             'if(!t.some(x=>"empty"===x.type)&&n.length<60)for(let k=0,b=n.length-i;k<this.GRID_ROW_ITEMS;k++)t.push({type:"empty",num:this.GRID_ROW_ITEMS+t.length+1,pinNum:b+k,icon:"",data:null});e(t)'),
+            # Picker: Up/Down move a row (with wrap) instead of toggling 2 rows.
+            ("dist/app.bundle.js",
+             'case"ArrowDown":case"ArrowUp":this.focusIndex<=this.GRID_ROW_ITEMS-1?this.focusIndex=this.focusIndex+this.GRID_ROW_ITEMS:this.focusIndex=this.focusIndex-this.GRID_ROW_ITEMS,this.updateFocusItem();break;',
+             'case"ArrowDown":this.focusIndex=this.focusIndex+this.GRID_ROW_ITEMS<this.candidates.length?this.focusIndex+this.GRID_ROW_ITEMS:this.focusIndex%this.GRID_ROW_ITEMS,this.updateFocusItem();break;'
+             'case"ArrowUp":this.focusIndex=this.focusIndex-this.GRID_ROW_ITEMS>=0?this.focusIndex-this.GRID_ROW_ITEMS:Math.min(this.candidates.length-1,(Math.ceil(this.candidates.length/this.GRID_ROW_ITEMS)-1)*this.GRID_ROW_ITEMS+this.focusIndex%this.GRID_ROW_ITEMS),this.updateFocusItem();break;'),
+            # Picker: at most ~3 rows tall, scrolls to the focused slot.
+            ("dist/app.css",
+             "#browser-pin-container .content .grid-wrapper{display:grid;grid-template-columns:repeat(3, 33.33%);margin:1rem 1rem 2.4rem}",
+             "#browser-pin-container .content .grid-wrapper{display:grid;grid-template-columns:repeat(3, 33.33%);margin:1rem 1rem 2.4rem;max-height:15rem;overflow-y:auto}"),
+            # --- Browser home: no KaiStore apps row ---
+            ("browser/js/browser_home.js",
+             "await this.loadRecommendedApps(this.isTop),",
+             ""),
+            ("browser/js/browser_home.js",
+             'const t=document.activeElement;this.loadRecommendedApps().then(()=>{t.classList.contains("recommend-app")&&(this.slider.removeBoundaryClass(),this.slider.focus())})',
+             ""),
+            ("browser/js/browser_home.js",
+             ":this.slider.defaultFocus&&(",
+             ":!1&&("),
+            # Hide the row; the grid scrolls when there are more than 3 rows.
+            ("browser/style/home.css",
+             "@media (prefers-text-size: large) {",
+             "/* [patched] no KaiStore apps row; grid scrolls */\n"
+             "#recommended {\n  display: none !important;\n}\n\n"
+             "#tile-grid {\n  overflow-y: auto;\n  min-height: 0;\n  border-bottom: none;\n}\n\n"
+             "@media (prefers-text-size: large) {"),
+        ],
+    },
 }
 
 
@@ -191,6 +270,17 @@ def apply_edits(work, edits):
         open(p, "w", encoding="utf-8").write(s.replace(old, new))
 
 
+def add_mediadb(work, app):
+    shared_zip = os.path.join(ROOT, "vendor", "stock", "shared", "application.zip")
+    if not os.path.exists(shared_zip):
+        sys.exit(f"missing {shared_zip}: run tools/pull_stock.sh first")
+    if os.path.exists(os.path.join(work, "js", "mediadb.js")):
+        sys.exit(f"{app} already has js/mediadb.js")
+    with zipfile.ZipFile(shared_zip) as z:
+        open(os.path.join(work, "js", "mediadb.js"), "wb").write(z.read(MEDIADB_SRC))
+    apply_edits(work, MEDIADB_EDITS)
+
+
 def build(app):
     cfg = APPS[app]
     stock = os.path.join(ROOT, "vendor", "stock", app)
@@ -209,21 +299,16 @@ def build(app):
             sys.exit(f"{stock_zip} already has META-INF/; unexpected for a preloaded app")
         z.extractall(work)
 
-    # 1. Timing logger.
-    perf = open(PERF, encoding="utf-8").read().replace("__PERF_TAG__", cfg["perf_tag"])
-    target = os.path.join(work, cfg["perf_into"])
-    src = open(target, encoding="utf-8").read()
-    open(target, "w", encoding="utf-8").write(prepend_after_use_strict(src, perf))
+    # 1. Timing logger (gallery / video only).
+    if cfg.get("perf_tag"):
+        perf = open(PERF, encoding="utf-8").read().replace("__PERF_TAG__", cfg["perf_tag"])
+        target = os.path.join(work, cfg["perf_into"])
+        src = open(target, encoding="utf-8").read()
+        open(target, "w", encoding="utf-8").write(prepend_after_use_strict(src, perf))
 
-    # 2. Our MediaDB copy, then the code edits.
-    shared_zip = os.path.join(ROOT, "vendor", "stock", "shared", "application.zip")
-    if not os.path.exists(shared_zip):
-        sys.exit(f"missing {shared_zip}: run tools/pull_stock.sh first")
-    if os.path.exists(os.path.join(work, "js", "mediadb.js")):
-        sys.exit(f"{app} already has js/mediadb.js")
-    with zipfile.ZipFile(shared_zip) as z:
-        open(os.path.join(work, "js", "mediadb.js"), "wb").write(z.read(MEDIADB_SRC))
-    apply_edits(work, MEDIADB_EDITS)
+    # 2. Our MediaDB copy (gallery / video only), then the code edits.
+    if cfg.get("perf_tag"):
+        add_mediadb(work, app)
     apply_edits(work, cfg["edits"])
 
     # 3. origin = app name in the zip's manifest, as the keyboard build does.
@@ -276,7 +361,7 @@ def build(app):
 
 
 def main():
-    apps = sys.argv[1:] or list(APPS)
+    apps = sys.argv[1:] or ["gallery", "video"]
     for a in apps:
         if a not in APPS:
             sys.exit(f"unknown app {a!r}; known: {', '.join(APPS)}")

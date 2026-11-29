@@ -10,7 +10,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APPS=("$@")
-[ ${#APPS[@]} -gt 0 ] || APPS=(gallery video shared)
+[ ${#APPS[@]} -gt 0 ] || APPS=(gallery video shared system)
 
 if ! adb devices | awk 'NR>1 && $2=="device"' | grep -q .; then
   echo "error: no authorized phone in 'adb devices'" >&2

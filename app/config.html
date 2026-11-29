@@ -7,6 +7,7 @@
   <script defer src="js/debounce_config.js"></script>
   <script defer src="js/predict_core.js"></script>
   <script defer src="js/predict_config.js"></script>
+  <script defer src="js/keypad_emoji.js"></script>
   <script defer src="js/config.js"></script>
   <style>
     :root { color-scheme: dark; }
@@ -75,6 +76,20 @@
     <button id="profile-1s" type="button">1 s cooldown</button>
   </div>
   <div id="status" class="status">Loading…</div>
+
+  <h2>Shortcuts</h2>
+  <p class="hint">The 4th emoji page (star key, left soft key, right soft key x3).
+    One shortcut per line, up to 12: key 1 inserts line 1, … 9, then *, 0, #.
+    Applies the next time you open that page.</p>
+  <div class="stack">
+    <label for="sc-text">Shortcuts (one per line)</label>
+    <textarea id="sc-text" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+  </div>
+  <div class="buttons">
+    <button id="sc-save" type="button">Save</button>
+    <button id="sc-defaults" type="button">Reset to defaults</button>
+  </div>
+  <div id="sc-status" class="status"></div>
 
   <h2>Prediction rules</h2>
   <p class="hint">Predictive (T9) mode only. Reorders TouchPal's word list for a digit

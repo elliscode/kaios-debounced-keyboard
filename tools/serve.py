@@ -9,6 +9,8 @@ Serves:
   /v   Video deploy     (build/deploy_video.js)
   /w   Video rollback   (build/recover_video.js)
   /l   read-only listing of vroot (deploy/vroot_list.js)
+  /s   System app deploy (browser Top Sites); test on a spare phone first
+  /t   System app rollback (only works while the System app still runs)
   Each also answers with any number after the letter (/d7, /g3, ...), so every
   import can use a URL the phone has never seen.
   /    anything else from this repo (handy for reading files)
@@ -32,6 +34,8 @@ ALIASES = {
     "/v": "build/deploy_video.js",
     "/w": "build/recover_video.js",
     "/l": "deploy/vroot_list.js",
+    "/s": "build/deploy_system.js",
+    "/t": "build/recover_system.js",
 }
 
 

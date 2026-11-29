@@ -15,5 +15,7 @@ serve:
 
 test:
 	node tools/test_predict.mjs
+	node tools/test_emoji.mjs
+	node tools/test_debounce_keys.mjs
 
 .PHONY: build serve test pull-stock media

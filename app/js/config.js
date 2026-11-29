@@ -4,6 +4,7 @@
  * Debounce settings -> DebounceConfig (localStorage keyboard.debounce.v1).
  * Prediction rules  -> PredictConfig  (localStorage keyboard.predict.v1).
  * Last "Load from URL" URL -> localStorage keyboard.predict.url.v1.
+ * Shortcuts (emoji page 4) -> EmojiPanel.Shortcuts (localStorage keyboard.shortcuts.v1).
  * The keyboard app reads the same origin storage, so no permission or storage
  * service is involved.
  */
@@ -277,6 +278,47 @@
       res.join(", ") + "\n(rules from " + src + ")";
   }
 
+  // ---------------------------------------------------------------- shortcuts
+  // Emoji panel page 4. Stored by EmojiPanel.Shortcuts (keypad_emoji.js) in
+  // localStorage keyboard.shortcuts.v1, which the keyboard reads directly.
+  var scStatus = document.getElementById("sc-status");
+  var scText = document.getElementById("sc-text");
+
+  function scLoad() {
+    var S = window.EmojiPanel.Shortcuts;
+    var list = S.load(localStorage);
+    scText.value = S.format(list);
+    setStatus(scStatus, list.length + " shortcut" + (list.length === 1 ? "" : "s") + " in use");
+  }
+
+  function scSave() {
+    var S = window.EmojiPanel.Shortcuts;
+    try {
+      var list = S.parse(scText.value);
+      S.save(localStorage, list);
+      scText.value = S.format(list);
+      setStatus(scStatus, "Saved " + list.length + " shortcut" + (list.length === 1 ? "" : "s"));
+    } catch (e) {
+      setStatus(scStatus, "Not saved: " + (e && e.message || e), true);
+    }
+  }
+
+  function scDefaults() {
+    var S = window.EmojiPanel.Shortcuts;
+    scText.value = S.format(S.DEFAULTS);
+    setStatus(scStatus, "Defaults shown. Press Save to keep them.");
+  }
+
+  function scStart() {
+    if (!window.EmojiPanel || !window.EmojiPanel.Shortcuts) {
+      setStatus(scStatus, "keypad_emoji.js didn't load", true);
+      return;
+    }
+    on("sc-save", scSave);
+    on("sc-defaults", scDefaults);
+    scLoad();
+  }
+
   // ---------------------------------------------------------------- start
   function on(id, fn) { document.getElementById(id).addEventListener("click", fn); }
 
@@ -299,6 +341,7 @@
     prEnabled.addEventListener("change", runTest);
     prRestoreUrl();
     prLoad();
+    scStart();
   }
 
   start();

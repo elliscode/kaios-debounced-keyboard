@@ -40,6 +40,16 @@ Settings and prediction rules: README.md.
   The cost on this phone is walking the SD card (2.7–6.4 s per walk for about
   1100 files). A `since` walk costs as much as a full walk, so the patch keeps
   one full walk per scan.
+- **System app** (`python3 tools/build_media_apps.py system`, `/sN` deploy,
+  `/tN` rollback). It contains the browser: Top Sites grow by rows of 3
+  (`js/browser_pin_sites_store.js` + the "Select a spot" picker in
+  `dist/app.bundle.js`), and the KaiStore apps row is removed
+  (`browser/js/browser_home.js`). If a patched System app doesn't start,
+  `/tN` can't run (it needs the System page): the way back is a factory
+  reset. Test on a spare phone, and before deploying compare that phone's
+  `/system/b2g/webapps/system/application.zip` SHA-256 with
+  `vendor/stock/system/SHA256SUMS.txt` (a different firmware = rebuild from
+  that phone).
 - `dir.get(name)` on the System page's apps storage **does not fail for a
   missing name**: it returns a Directory and leaves an empty directory
   behind. Check existence with `getFilesAndDirectories()`, never with `get()`.

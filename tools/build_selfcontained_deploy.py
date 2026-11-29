@@ -87,6 +87,18 @@ function readBytes(file) {
   });
 }
 
+// Wait (up to waits x 250 ms) until name in dir has the expected size, then
+// read it back. Returns an empty array if it never gets there.
+async function waitForSize(dir, name, size, waits, how) {
+  for (let i = 0; i < waits; i++) {
+    const f = (await dir.getFilesAndDirectories()).find((e) => e.name === name);
+    if (f && f.size === size) return readBytes(f);
+    if (i % 8 === 0) rep("waiting for staged zip (" + how + "): " + (f ? f.size : "missing") + " of " + size);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return new Uint8Array(0);
+}
+
 function storageRoot() {
   if (!navigator.b2g) throw new Error("navigator.b2g missing");
   if (typeof navigator.b2g.getDeviceStorage === "function") {
@@ -116,19 +128,36 @@ async function main() {
 
   const oldStage = await entryOrNull(vroot, STAGE);
   if (oldStage) { rep("removing old stage"); await vroot.removeDeep(STAGE); }
-  const stage = await vroot.createDirectory(STAGE);
-  await stage.createFile("application.zip", {
-    ifExists: "fail",
-    data: new Blob([zipBytes], { type: "application/zip" }),
-  });
+  let stage = await vroot.createDirectory(STAGE);
+  // A large Blob (System, 2 MB) is written as 0 bytes on this phone and stays
+  // that way. Retry with the raw bytes (sent inline, not as a stream).
+  const tries = [
+    ["blob", () => new Blob([zipBytes], { type: "application/zip" }), 8],
+    ["bytes", () => zipBytes, 40],
+    ["bytes-copy", () => zipBytes.buffer.slice(0), 40],
+  ];
+  let staged = new Uint8Array(0);
+  for (const [how, data, waits] of tries) {
+    if (how !== "blob") {
+      await vroot.removeDeep(STAGE);
+      stage = await vroot.createDirectory(STAGE);
+    }
+    try {
+      await stage.createFile("application.zip", { ifExists: "fail", data: data() });
+    } catch (e) {
+      rep("write (" + how + ") threw " + e);
+      continue;
+    }
+    staged = await waitForSize(stage, "application.zip", zipBytes.length, waits, how);
+    if (staged.length === zipBytes.length) break;
+  }
+  if (staged.length !== zipBytes.length || staged[0] !== 0x50 || staged[1] !== 0x4b) {
+    throw new Error("staged zip verify failed: " + staged.length);
+  }
   await stage.createFile("manifest.webmanifest", {
     ifExists: "fail",
     data: new Blob([manBytes], { type: "application/manifest+json" }),
   });
-  const staged = await readBytes(await stage.get("application.zip"));
-  if (staged.length !== zipBytes.length || staged[0] !== 0x50 || staged[1] !== 0x4b) {
-    throw new Error("staged zip verify failed: " + staged.length);
-  }
   rep("staged " + staged.length + " bytes, PK ok");
 
   const current = await entryOrNull(vroot, APP);
