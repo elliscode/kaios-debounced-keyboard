@@ -22,6 +22,28 @@ Settings and prediction rules: README.md.
 - Prefer putting new behavior in JS files, not `index.html` (the phone can keep
   a stale cached `index.html`).
 
+## Gallery / Video (stock apps, patched)
+
+- Same vroot swap as the keyboard, for `vroot/gallery` and `vroot/video`.
+  `make pull-stock` copies the stock zips from `/system/b2g/webapps/<app>/`
+  (readable over adb) into `vendor/stock/` (gitignored: KaiOS's code, don't
+  commit it). `make media` runs `tools/build_media_apps.py`. It applies
+  exact-match edits (each anchor must match once) and prepends
+  `media/perf_log.js` to `js/globals.js` (gallery) / `js/db.js` (video).
+- Endpoints (any number after the letter): `/gN` gallery deploy, `/hN` gallery
+  rollback, `/vN` video deploy, `/wN` video rollback. Log tags: `gdeploy`,
+  `grecover`, `gperf`, `vdeploy`, `vrecover`, `vperf`. Reboot after each.
+- Gallery also handles the photo pick screen for Camera, wallpaper and MMS
+  attach, so a broken Gallery breaks those too.
+- Each app ships its own patched copy of MediaDB as `js/mediadb.js` (from
+  `vendor/stock/shared`). The shared one is left alone because Music etc. use it.
+  The cost on this phone is walking the SD card (2.7–6.4 s per walk for about
+  1100 files). A `since` walk costs as much as a full walk, so the patch keeps
+  one full walk per scan.
+- `dir.get(name)` on the System page's apps storage **does not fail for a
+  missing name**: it returns a Directory and leaves an empty directory
+  behind. Check existence with `getFilesAndDirectories()`, never with `get()`.
+
 ## Checking what's on the phone
 
 Export the key first: `export ADB_VENDOR_KEYS=~/.config/kaios/adbkey`.

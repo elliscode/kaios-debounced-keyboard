@@ -1,23 +1,41 @@
 /**
  * fs_recover.js — restore the stock keyboard symlink.
  *
+ * tools/build_media_apps.py also generates build/recover_<app>.js from this
+ * file by rewriting the APP and TAG lines below.
+ *
  * Run on the privileged System page after JScalated's loader:
  *   javascript:import('http://127.0.0.1:8088/r')
  *
- * It renames the current keyboard directory aside and puts keyboard.stock (or
- * the newest keyboard.previous-*) back as vroot/keyboard. Reboot afterwards.
+ * It puts the stock app back: APP.stock if it holds an application.zip,
+ * otherwise the OLDEST APP.previous-* (the first deploy that predates the
+ * .stock naming moved the stock symlink there). The current entry is renamed
+ * to APP.ours-<time>. Nothing is deleted except an empty APP.stock. Reboot
+ * afterwards.
  */
 
+const APP = "keyboard";
+const TAG = "kbrecover";
 const STAMP = Date.now();
 
 function rep(msg) {
-  try { console.log("[kbrecover] " + msg); } catch (e) {}
+  try { console.log("[" + TAG + "] " + msg); } catch (e) {}
 }
 
 const isDir = (e) => !!e && typeof e.getFilesAndDirectories === "function";
 
+// Look names up in the directory listing: dir.get(name) on this build does not
+// reject for a missing name (it returns a Directory and leaves an empty one).
 async function entryOrNull(dir, name) {
-  try { return await dir.get(name); } catch (e) { return null; }
+  const entries = await dir.getFilesAndDirectories();
+  return entries.find((e) => e.name === name) || null;
+}
+
+async function zipSize(entry) {
+  if (!isDir(entry)) return 0;
+  const kids = await entry.getFilesAndDirectories();
+  const z = kids.find((k) => k.name === "application.zip");
+  return z ? z.size : 0;
 }
 
 async function main() {
@@ -26,30 +44,50 @@ async function main() {
   const vroot = await root.get("local/webapps/vroot");
   if (!isDir(vroot)) throw new Error("vroot is not a directory");
 
-  let backupName = "keyboard.stock";
-  if (!(await entryOrNull(vroot, backupName))) {
-    const entries = await vroot.getFilesAndDirectories();
-    const prev = entries
+  const entries = await vroot.getFilesAndDirectories();
+  let backupName = null, backupZip = 0;
+  const stock = entries.find((e) => e.name === APP + ".stock");
+  if (stock) {
+    const size = await zipSize(stock);
+    if (size > 0) { backupName = stock.name; backupZip = size; }
+    else if ((await stock.getFilesAndDirectories()).length === 0) {
+      await vroot.remove(stock.name);
+      rep("removed empty " + stock.name + " (not a real backup)");
+    }
+  }
+  if (!backupName) {
+    const prevs = entries
       .map((e) => e.name)
-      .filter((n) => /^keyboard\.previous-\d+$/.test(n))
-      .sort()
-      .pop();
-    if (!prev) { rep("no keyboard.stock or keyboard.previous-* backup found"); return; }
-    backupName = prev;
-    rep("using " + backupName);
+      .filter((n) => n.startsWith(APP + ".previous-") && /^\d+$/.test(n.slice(APP.length + 10)))
+      .sort((a, b) => Number(a.slice(APP.length + 10)) - Number(b.slice(APP.length + 10)));
+    for (const n of prevs) {
+      const size = await zipSize(entries.find((e) => e.name === n));
+      if (size > 0) { backupName = n; backupZip = size; break; }
+    }
   }
+  if (!backupName) { rep("no " + APP + ".stock or " + APP + ".previous-* with an application.zip; nothing changed"); return; }
+  rep("restoring " + backupName + " (zip " + backupZip + ")");
 
-  const current = await entryOrNull(vroot, "keyboard");
+  const current = await entryOrNull(vroot, APP);
+  let aside = null;
   if (current) {
-    const aside = "keyboard.ours-" + STAMP;
-    const ok = await vroot.renameTo("keyboard", aside);
-    rep("moved current keyboard to " + aside + " -> " + ok);
-    if (!ok) throw new Error("could not move current keyboard aside");
+    aside = APP + ".ours-" + STAMP;
+    const curZip = await zipSize(current); // before the rename: the old path is empty after it
+    const ok = await vroot.renameTo(APP, aside);
+    rep("moved current " + APP + " (zip " + curZip + ") to " + aside + " -> " + ok);
+    if (!ok) throw new Error("could not move current " + APP + " aside");
   }
 
-  const ok = await vroot.renameTo(backupName, "keyboard");
-  rep("restored " + backupName + " -> keyboard: " + ok);
-  if (!ok) throw new Error("restore failed");
+  let ok = false;
+  try { ok = await vroot.renameTo(backupName, APP); } catch (e) { rep("rename error: " + e); }
+  rep("restored " + backupName + " -> " + APP + ": " + ok);
+  if (!ok) {
+    if (aside && !(await entryOrNull(vroot, APP))) {
+      const back = await vroot.renameTo(aside, APP);
+      rep("restore failed; put " + aside + " back as " + APP + " -> " + back);
+    }
+    throw new Error("restore failed");
+  }
   rep("RECOVER OK — reboot the phone");
 }
 

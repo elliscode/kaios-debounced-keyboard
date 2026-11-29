@@ -4,6 +4,13 @@
 Serves:
   /d   the self-contained deploy module (zip embedded, cache-busted by path)
   /r   the rollback script (restores the stock keyboard symlink)
+  /g   Gallery deploy   (build/deploy_gallery.js,  tools/build_media_apps.py)
+  /h   Gallery rollback (build/recover_gallery.js)
+  /v   Video deploy     (build/deploy_video.js)
+  /w   Video rollback   (build/recover_video.js)
+  /l   read-only listing of vroot (deploy/vroot_list.js)
+  Each also answers with any number after the letter (/d7, /g3, ...), so every
+  import can use a URL the phone has never seen.
   /    anything else from this repo (handy for reading files)
 
 Run on the Mac:
@@ -20,9 +27,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ALIASES = {
     "/d": "build/deploy_selfcontained.js",
     "/r": "deploy/fs_recover.js",
+    "/g": "build/deploy_gallery.js",
+    "/h": "build/recover_gallery.js",
+    "/v": "build/deploy_video.js",
+    "/w": "build/recover_video.js",
+    "/l": "deploy/vroot_list.js",
 }
-# Optional unique aliases: /d2, /r2, ... (avoid any cached module URL).
-NUMBERED = {"/d": "build/deploy_selfcontained.js", "/r": "deploy/fs_recover.js"}
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -40,9 +50,10 @@ class Handler(SimpleHTTPRequestHandler):
         path = self.path.split("?")[0]
         target = ALIASES.get(path)
         if not target:
-            m = re.match(r"^/([dr])\d+$", path)
+            # Numbered aliases: /d2, /g3, ... (avoid any cached module URL).
+            m = re.match(r"^/([a-z])\d+$", path)
             if m:
-                target = NUMBERED["/" + m.group(1)]
+                target = ALIASES.get("/" + m.group(1))
         if target:
             try:
                 with open(os.path.join(ROOT, target), "rb") as f:
@@ -74,6 +85,7 @@ def main():
     print(f"serving {ROOT}", flush=True)
     print(f"deploy:   javascript:import('http://{host}:{args.port}/d')", flush=True)
     print(f"rollback: javascript:import('http://{host}:{args.port}/r')", flush=True)
+    print("gallery:  /gN deploy, /hN rollback   video: /vN deploy, /wN rollback", flush=True)
     httpd.serve_forever()
 
 
