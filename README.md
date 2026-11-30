@@ -261,3 +261,15 @@ The last URL you pressed **Load** with is remembered (localStorage
 Saved rules apply within about 1 s, with no reboot. The **Test a rule** box
 shows what a rule does to a sample list without typing. Run the unit tests with
 `node tools/test_predict.mjs`.
+
+## Other apps
+
+The repo also patches three stock apps. Each one is optional and installs on
+its own, with its own deploy endpoint:
+
+- **Gallery** (`/gN`): opens and lists photos faster.
+- **Video** (`/vN`): opens faster, and the list no longer stops at 10 videos.
+- **System / browser** (`/sN`): Top Sites grow by rows of 3, and the KaiStore
+  apps row is removed. Test this one on a spare phone first.
+
+Details, building and rollback: OTHER_APPS.md.
