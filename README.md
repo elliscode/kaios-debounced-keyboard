@@ -1,5 +1,8 @@
 # KaiOS keyboard debounce (Nokia 2780)
 
+> This repo is for KaiOS 3. If you have a KaiOS 4 device, please go to the
+> `kaios4-debounced-keyboard` repo.
+
 Replaces the stock keyboard's served code with a patched build that adds a
 configurable **same-key debounce/cooldown**, without root, without flashing, and
 without touching `/system`. The suggestion bar is pink so you can tell the
