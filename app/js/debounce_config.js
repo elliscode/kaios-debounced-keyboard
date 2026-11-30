@@ -20,16 +20,16 @@
 
   var DEFAULTS = {
     enabled: true,
-    GAP_HARD: 45,
-    GAP_SOFT: 60,
-    HOLD_SHORT: 30,
-    COOLDOWN: 110,          // legacy / fallback for modes without their own key
-    COOLDOWN_T9: 110,
-    COOLDOWN_Abc: 110,
-    COOLDOWN_abc: 110,
-    COOLDOWN_ABC: 110,
-    COOLDOWN_123: 110,
-    SELECT_COOLDOWN: 1000,  // Enter: drop a repeat within this many ms
+    GAP_HARD: 0,
+    GAP_SOFT: 0,
+    HOLD_SHORT: 0,
+    COOLDOWN: 125,          // legacy / fallback for modes without their own key
+    COOLDOWN_T9: 125,
+    COOLDOWN_Abc: 125,
+    COOLDOWN_abc: 125,
+    COOLDOWN_ABC: 125,
+    COOLDOWN_123: 125,
+    SELECT_COOLDOWN: 500,   // Enter: drop a repeat within this many ms
     showMarker: false,
     debug: false,
   };

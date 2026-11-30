@@ -87,8 +87,9 @@ Full details: SETUP.md. After editing anything under `app/`, run
 SETUP.md → Changing the code).
 
 Tune it at `http://keyboard.localhost/config.html` — no redeploy, survives
-reboot. Default same-key cooldown is 110 ms in every input mode; the page also
-has 1 s and defaults buttons.
+reboot. Default is a 125 ms same-key cooldown in every input mode, with the
+gap rules off, and a 500 ms Select cooldown; the page also has 100 ms, 1 s and
+defaults buttons.
 
 ## How the settings work
 
@@ -112,13 +113,18 @@ character from leaving the app as Back.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Enabled | on | Master switch for the whole filter. |
-| Hard gap | 45 ms | A press that comes less than this long after you **let go** of the same key is always dropped. |
-| Soft gap | 60 ms | Between hard gap and soft gap the press is held back for *Short hold* to decide. |
-| Short hold | 30 ms | In the soft window: released within 30 ms → bounce, dropped. Still held → real, delivered 30 ms late. |
-| Cooldown: T9 / Abc / abc / ABC / 123 | 110 ms each | A press that comes less than this long after the last kept **press** of the same key is dropped. One value per input mode. |
-| Select cooldown | 1000 ms | A second Select within this long after the last one is dropped. `0` turns it off. |
+| Hard gap | 0 ms (off) | A press that comes less than this long after you **let go** of the same key is always dropped. |
+| Soft gap | 0 ms (off) | Between hard gap and soft gap the press is held back for *Short hold* to decide. |
+| Short hold | 0 ms (off) | In the soft window: released within *Short hold* → bounce, dropped. Still held → real, delivered *Short hold* ms late. |
+| Cooldown: T9 / Abc / abc / ABC / 123 | 125 ms each | A press that comes less than this long after the last kept **press** of the same key is dropped. One value per input mode. |
+| Select cooldown | 500 ms | A second Select within this long after the last one is dropped. `0` turns it off. |
 | Show JS marker | off | A 10 px bar left of the suggestion strip: green if the current mode's cooldown is > 0, yellow if it is 0. |
 | Debug console log | off | Logs every decision (`[debounce] …`, `[predict] …`) to the console / `adb logcat`. |
+
+**Recommended: cooldown only, 125 ms** (the defaults). On the Nokia 2780 a
+120 ms cooldown alone gave 40/40 rapid presses on 3 and 6 with no doubles,
+and holding a key about 0.5 s and letting go gave no doubled character
+either. The gap settings are still there if your phone needs them.
 
 The multi-tap modes (Abc / abc / ABC) depend on fast repeats of the same key
 (2-2-2 = "c"), so keep their cooldown short. 123 and T9 can go higher, since
@@ -127,7 +133,7 @@ you rarely need the same key twice in quick succession there.
 **Select cooldown.** In predictive mode, the first Select commits the
 highlighted word. If that press bounces, the second Select is no longer
 committing a word, so it goes to the app, and in Messages that sends the text.
-The Select cooldown drops that ghost. To send on purpose, wait at least **1 s**
+The Select cooldown drops that ghost. To send on purpose, wait at least **0.5 s**
 after the Select that picked the word.
 
 ### Do they override each other?
@@ -140,17 +146,17 @@ go**. After a short tap both windows cover the bounce:
 ![Short tap: the bounce falls in both windows](docs/img/scenario-short-hold.svg)
 
 After a long hold the cooldown has already run out by the time you let go, so
-only the gap rules can catch a bounce:
+only the gap rules can catch a bounce on release (with the gap rules on; the
+defaults have them off, and on the 2780 that didn't produce doubles):
 
 ![Long hold: only the hard gap catches the bounce](docs/img/scenario-long-hold.svg)
 
 ### Profiles
 
 The **100 ms** and **1 s** buttons (and `profiles/*-cooldown.json`) set hard
-gap, soft gap and short hold to 0 and set all five cooldowns to 100 or 1000 ms.
-They rely on the cooldown alone, so a bounce right after a long hold is not
-caught. That mostly matters for 100 ms. The 1 s profile also blocks fast
-multi-tap: 2-2-2 → "c" becomes impossible.
+gap, soft gap and short hold to 0, like the defaults, and set all five
+cooldowns to 100 or 1000 ms. The 1 s profile also blocks fast multi-tap:
+2-2-2 → "c" becomes impossible.
 
 ## Emoji panel
 
@@ -190,12 +196,13 @@ as long as that cooldown is below your tap speed.
 
 ## Prediction rules (predictive / T9 mode)
 
-After TouchPal builds its word list, the keyboard can move a word of your choice
-to the front, so it becomes the default:
+After TouchPal builds its word list, the keyboard puts the words of your rule
+at the front, so one of them becomes the default:
 
 - `4` → always **"I"** (instead of "g").
-- `4663` → **"home"** after headed / going / went…, **"good"** after very / so /
-  pretty…, otherwise TouchPal's order.
+- `4663` → **"good"** after very / so / pretty…, otherwise **"home"** (listed
+  first in the rule), then "good".
+- `733` → **"pee"** after "had to", **"see"** after "to".
 
 Rules are keyed by the exact digit sequence. Sequences without a rule are not
 touched and cost one object lookup per key press.
@@ -213,6 +220,10 @@ touched and cost one object lookup per key press.
     "4663": {
       "home": ["headed", "going", "went", "back"],
       "good": ["very", "so", "pretty", "a"]
+    },
+    "733": {
+      "see": ["to", "can't"],
+      "pee": ["had to", "gotta go"]
     }
   }
 }
@@ -220,11 +231,18 @@ touched and cost one object lookup per key press.
 
 - `"first"`: always put that word first. It is added even if TouchPal doesn't
   offer it (`9292` → "wawa").
-- Any other key is a word, mapped to the previous words that should put it
-  first. If several words match, the one listed first in the rule wins.
-  `"first"` beats them all. With no match, TouchPal's order is kept.
-- `"^"` means *no previous word*: the start of the field, or after `.` `!` `?`
-  or a new line.
+- Any other key is a word, mapped to the previous words that should move it
+  ahead. A previous word can be a phrase of up to 3 words (`"had to"`). It
+  matches when the words before the cursor end with it. A `.` `!` `?` or new
+  line ends a phrase; commas don't.
+- A rule's words always show, in the order listed (inserted if TouchPal
+  doesn't offer them). Use the editor's arrows to change that order. Words
+  whose previous words match jump ahead of them: the longest matching phrase
+  first ("had to" beats "to"), then list order. `"first"` beats them all.
+  Words TouchPal offers but the rule doesn't list come after.
+- `"^"` means *no previous word* (start of message): the start of the field,
+  or after `.` `!` `?` or a new line. It must be on its own, not inside a
+  phrase.
 - Matching ignores case ("I" matches `"i"`), and apostrophes count as part of
   a word ("there's"). Any characters are allowed in a word ("D&D"). Capitals
   in a rule word are kept ("I", "I'm"). An all-lowercase rule word keeps

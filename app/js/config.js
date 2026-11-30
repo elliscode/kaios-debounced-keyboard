@@ -274,7 +274,7 @@
       return;
     }
     var res = window.PredictCore.reorder(list, digits, prev || null, rules);
-    out.textContent = (res === list ? "Rule " + digits + " didn't match (prev " + (prev ? JSON.stringify(prev) : "^") + ") → unchanged:\n" : "→ ") +
+    out.textContent = (res === list ? "Rule " + digits + " (prev " + (prev ? JSON.stringify(prev) : "^") + ") → already in this order:\n" : "→ ") +
       res.join(", ") + "\n(rules from " + src + ")";
   }
 

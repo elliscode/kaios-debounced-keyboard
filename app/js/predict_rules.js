@@ -3,8 +3,8 @@
  *
  * Wraps two T9Mode methods (keypad_t9.js is minified stock code; not edited):
  *   - process(t, i): tracks the digits of the word being composed on the
- *     instance (__prDigits), and the previous word, read once when a new word
- *     starts. Flags __prFromProcess so _render knows the call came from a key.
+ *     instance (__prDigits), and up to 3 previous words (__prPrev, most recent
+ *     first), read once when a new word starts. Flags __prFromProcess so _render knows the call came from a key.
  *   - _render(): when a rule exists for __prDigits, replaces candidates.data
  *     with PredictCore.reorder(...) before the stock _render, which then
  *     dedupes, capitalizes, and makes data[0] the composed default.
@@ -37,15 +37,20 @@
   }
   function log(msg) { if (debugOn()) { try { console.log("[predict] " + msg); } catch (e) {} } }
 
-  function readPrevWord(t9) {
+  // Previous words (most recent first) -> "had to" in reading order, or "^".
+  function prevText(words) {
+    return words && words.length ? words.slice().reverse().join(" ") : "^";
+  }
+
+  function readPrevWords(t9) {
     // Only called while nothing is composing, so the text before the cursor
     // is committed text. Looking at the tail is enough.
     var text = t9.inputText && t9.inputText.textBeforeCursor;
-    if (typeof text !== "string") return null;
+    if (typeof text !== "string") return [];
     var tail = text.slice(-80);
-    var w = Core.prevWordFromText(tail);
-    log("word start prev=" + (w === null ? "^" : w) + " text=" + JSON.stringify(tail.slice(-24)));
-    return w;
+    var words = Core.prevWordsFromText(tail, 3);
+    log("word start prev=" + prevText(words) + " text=" + JSON.stringify(tail.slice(-24)));
+    return words;
   }
 
   P.process = function (t, i) {
@@ -56,7 +61,7 @@
         this.__prPrev = undefined;   // read lazily below, only for digit keys
       }
       if (t === 0 && i >= 48 && i <= 57) {
-        if (this.__prPrev === undefined) this.__prPrev = readPrevWord(this);
+        if (this.__prPrev === undefined) this.__prPrev = readPrevWords(this);
         this.__prDigits += String.fromCharCode(i);
         this.__prNav = false;
       } else if (t === 0 && i === 8) {
@@ -122,7 +127,7 @@
             if (!this.__prNav) this.__prSrc = srcKey;
             if (!this.__prNav || srcKey === this.__prSrc) {
               var out = Core.reorder(src, d, this.__prPrev, V.rules);
-              log("digits=" + d + " prev=" + (this.__prPrev == null ? "^" : this.__prPrev) +
+              log("digits=" + d + " prev=" + prevText(this.__prPrev) +
                   " in=" + srcKey + " out=" + (out === src ? "(unchanged)" : JSON.stringify(out)));
               if (out !== src) this.candidates.data = out;   // new array; the adaptor's stays intact
               applied = true;

@@ -8,7 +8,7 @@
   "COOLDOWN_abc": 100,
   "COOLDOWN_ABC": 100,
   "COOLDOWN_123": 100,
-  "SELECT_COOLDOWN": 1000,
+  "SELECT_COOLDOWN": 500,
   "showMarker": false,
   "debug": false
 }

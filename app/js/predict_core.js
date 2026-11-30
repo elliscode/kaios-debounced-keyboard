@@ -10,11 +10,16 @@
  *   { "4":    { "first": "I" },
  *     "4663": { "home": ["headed", "going"], "good": ["very", "so"] } }
  *   - "first": always put that word at the front (inserted if TouchPal lacks it).
- *   - any other key: a candidate word -> list of "before words". If the previous
- *     word is in the list, that candidate goes to the front. The first matching
- *     entry (in rule order) wins; "first" beats all of them.
+ *   - any other key: a candidate word -> list of "before words". A before-word
+ *     is one word or a phrase of up to 3 words ("had to"); it matches when the
+ *     words just before the cursor end with it.
  *   - before-word "^" means "no previous word" (start of the field, or a
  *     . ! ? or newline between the previous word and the cursor).
+ *
+ * Resulting order: "first"; then the rule's words whose context matches,
+ * longest phrase first, then in rule order; then the rule's other words in
+ * rule order (always shown, inserted if TouchPal lacks them); then the rest of
+ * TouchPal's list. Rules are compiled once per rule object (compile()).
  *
  * No DOM, no timers, no globals here. Works in the browser and in Node.
  */
@@ -58,8 +63,6 @@
   var NONE = "^";
   var hasOwn = Object.prototype.hasOwnProperty;
 
-  // Letters (ASCII + Latin-1/Latin Extended, for Spanish etc.) and apostrophes.
-  var WORD_TAIL = /([A-Za-zÀ-ɏ']+)([^A-Za-zÀ-ɏ']*)$/;
 
   function fixQuotes(s) { return String(s).replace(/[‘’]/g, "'"); }
 
@@ -78,64 +81,197 @@
     return s || NONE;
   }
 
-  /**
-   * The word before the cursor, from the text before the cursor (which must not
-   * include the word being composed). null means "no previous word": empty
-   * field, or a . ! ? or newline between the last word and the cursor.
+    /**
+   * Up to `max` words before the cursor (default 3), most recent first:
+   * "I had to " -> ["to", "had", "I"]. The text must not include the word
+   * being composed. Stops at a sentence boundary (. ! ? or newline between two
+   * words); a boundary right before the cursor gives [] ("^", no previous
+   * word). Commas and other punctuation don't break a phrase.
    */
-  function prevWordFromText(text) {
-    if (!text) return null;
-    var m = WORD_TAIL.exec(fixQuotes(text));
-    if (!m) return null;
-    if (/[.!?\n]/.test(m[2])) return null;
-    var w = m[1].replace(/^'+|'+$/g, "");
-    return w || null;
+  function prevWordsFromText(text, max) {
+    if (max == null) max = 3;
+    var out = [];
+    if (!text) return out;
+    var s = fixQuotes(text);
+    // Words: letters (ASCII + Latin-1/Latin Extended, for Spanish etc.) and apostrophes.
+    var re = /[A-Za-zÀ-ɏ']+/g, m, words = [];
+    while ((m = re.exec(s))) words.push({ w: m[0], start: m.index, end: m.index + m[0].length });
+    var after = s.length;
+    for (var i = words.length - 1; i >= 0 && out.length < max; i--) {
+      if (/[.!?\n]/.test(s.slice(words[i].end, after))) break;
+      var w = words[i].w.replace(/^'+|'+$/g, "");
+      if (!w) break;               // a lone apostrophe, as prevWordFromText always did
+      out.push(w);
+      after = words[i].start;
+    }
+    return out;
   }
 
-  /** Which word the rule wants in front for this previous word, or null. */
-  function pickTarget(rule, prevWord) {
-    if (typeof rule.first === "string" && rule.first) return rule.first;
-    var p = prevKey(prevWord);
+  /** The single word before the cursor, or null ("^"). See prevWordsFromText. */
+  function prevWordFromText(text) {
+    return prevWordsFromText(text, 1)[0] || null;
+  }
+
+  /**
+   * Normalize reorder()'s previous-word argument to prevKey'ed words, most
+   * recent first. null / "" / "^" / [] -> []. An array is already most recent
+   * first (the keyboard). A string is what a person typed in a test box, in
+   * reading order: "had to" -> ["to", "had"].
+   */
+  function normalizePrev(prev) {
+    var list;
+    if (prev == null) return [];
+    if (Array.isArray(prev)) list = prev;
+    else list = String(prev).trim().split(/\s+/).reverse();
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      if (typeof list[i] !== "string") continue;
+      var k = prevKey(list[i]);
+      if (k !== NONE) out.push(k);
+    }
+    return out;
+  }
+
+  /**
+   * Normalized key for a before-word entry: "^" stays "^", otherwise each word
+   * through prevKey, joined with one space ("Had  To," -> "had to"). null when
+   * nothing is left.
+   */
+  function phraseKey(entry) {
+    var t = String(entry).trim();
+    if (t === NONE) return NONE;
+    var parts = t.split(/\s+/), out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var k = prevKey(parts[i]);
+      if (k !== NONE) out.push(k);
+    }
+    return out.length ? out.join(" ") : null;
+  }
+
+  /**
+   * One rule -> { first, order, index }. order: the rule's words as listed.
+   * index: phrase key -> [{ word, k, pos }], k = words in the phrase ("^" = 1),
+   * pos = the word's place in order.
+   */
+  function compileRule(rule) {
+    var first = (typeof rule.first === "string" && rule.first) ? rule.first : null;
+    var order = [];
+    var index = Object.create(null);
     for (var word in rule) {
       if (!hasOwn.call(rule, word) || word === "first") continue;
       var list = rule[word];
       if (!Array.isArray(list)) continue;
+      var pos = order.length;
+      order.push(word);
       for (var i = 0; i < list.length; i++) {
-        if (prevKey(list[i]) === p) return word;
+        if (typeof list[i] !== "string") continue;
+        var key = phraseKey(list[i]);
+        if (key === null) continue;
+        var k = key === NONE ? 1 : key.split(" ").length;
+        (index[key] || (index[key] = [])).push({ word: word, k: k, pos: pos });
       }
     }
-    return null;
+    return { first: first, order: order, index: index };
+  }
+
+  // Compiled rules, keyed by the rule object itself. predict_config.js builds a
+  // new rules object whenever the saved text changes, and the test boxes parse
+  // the editor's JSON on every run, so a new rule is never served from cache.
+  var cache = typeof WeakMap === "function" ? new WeakMap() : null;
+  function compiled(rule) {
+    if (!cache) return compileRule(rule);
+    var c = cache.get(rule);
+    if (!c) { c = compileRule(rule); cache.set(rule, c); }
+    return c;
+  }
+
+  /** Compile a whole rule set: digits -> { first, order, index }. */
+  function compile(rules) {
+    var out = {};
+    for (var d in rules) {
+      if (hasOwn.call(rules, d) && rules[d] && typeof rules[d] === "object") out[d] = compiled(rules[d]);
+    }
+    return out;
   }
 
   /**
-   * Reorder TouchPal's candidate list for the given digit sequence.
-   * Returns the SAME array when nothing applies, else a new array (the input
-   * is never mutated). Idempotent: reorder(reorder(x)) equals reorder(x).
+   * The rule's words whose context matches the previous words, best first:
+   * longest matching phrase, then the word's place in the rule.
+   * prevs: normalized, most recent first (see normalizePrev).
    */
-  function reorder(candidates, digits, prevWord, rules) {
+  function pickTargets(c, prevs) {
+    var keys = [];
+    if (!prevs.length) keys.push(NONE);
+    for (var n = 1; n <= 3 && n <= prevs.length; n++) {
+      keys.push(prevs.slice(0, n).reverse().join(" "));
+    }
+    var best = Object.create(null), hits = [];
+    for (var i = 0; i < keys.length; i++) {
+      var list = c.index[keys[i]];
+      if (!list) continue;
+      for (var j = 0; j < list.length; j++) {
+        var h = list[j];
+        var cur = best[h.word];
+        if (!cur) { cur = best[h.word] = { word: h.word, k: 0, pos: h.pos }; hits.push(cur); }
+        if (h.k > cur.k) cur.k = h.k;
+      }
+    }
+    hits.sort(function (a, b) { return (b.k - a.k) || (a.pos - b.pos); });
+    return hits.map(function (h) { return h.word; });
+  }
+
+  /**
+   * Reorder TouchPal's candidate list for the given digit sequence:
+   *   1. rule.first, if set;
+   *   2. words whose context matches (longest phrase first, then rule order);
+   *   3. the rest of the rule's words, in rule order (inserted if missing);
+   *   4. everything else TouchPal offered, in its order.
+   * Case-insensitive duplicates are dropped (earliest kept).
+   * prev: previous words (array, most recent first), a typed string in
+   * reading order ("had to"), or null / "^" for none.
+   * Returns the SAME array when no rule exists or the result is identical,
+   * else a new array (the input is never mutated). Idempotent.
+   */
+  function reorder(candidates, digits, prev, rules) {
     if (!rules || !Array.isArray(candidates) || !hasOwn.call(rules, digits)) return candidates;
     var rule = rules[digits];
     if (!rule || typeof rule !== "object") return candidates;
 
-    var target = pickTarget(rule, prevWord);
-    if (!target) return candidates;
+    var c = compiled(rule);
+    var want = (c.first ? [c.first] : []).concat(pickTargets(c, normalizePrev(prev)), c.order);
 
-    var key = wordKey(target);
-    var existing = null;
-    var rest = [];
+    var offered = Object.create(null);
     for (var i = 0; i < candidates.length; i++) {
-      var c = candidates[i];
-      if (typeof c === "string" && wordKey(c) === key) {
-        if (existing === null) existing = c;   // drop every case-insensitive duplicate
-      } else {
-        rest.push(c);
-      }
+      var cand = candidates[i];
+      if (typeof cand !== "string") continue;
+      var ck = wordKey(cand);
+      if (!(ck in offered)) offered[ck] = cand;
     }
-    // A rule word written with capitals ("I", "I'm", "D&D") is deliberate and
-    // wins; an all-lowercase rule word keeps TouchPal's casing when offered.
-    var word = (target !== target.toLowerCase() || existing === null) ? target : existing;
-    if (rest.length === candidates.length - 1 && candidates[0] === word) return candidates;
-    return [word].concat(rest);
+
+    var out = [], seen = Object.create(null);
+    for (i = 0; i < want.length; i++) {
+      var w = want[i], key = wordKey(w);
+      if (key in seen) continue;
+      seen[key] = true;
+      // A rule word written with capitals ("I", "I'm", "D&D") is deliberate and
+      // wins; an all-lowercase rule word keeps TouchPal's casing when offered.
+      out.push((w !== w.toLowerCase() || !(key in offered)) ? w : offered[key]);
+    }
+    for (i = 0; i < candidates.length; i++) {
+      cand = candidates[i];
+      if (typeof cand === "string") {
+        ck = wordKey(cand);
+        if (ck in seen) continue;
+        seen[ck] = true;
+      }
+      out.push(cand);
+    }
+
+    if (out.length === candidates.length) {
+      for (i = 0; i < out.length && out[i] === candidates[i]; i++) {}
+      if (i === out.length) return candidates;
+    }
+    return out;
   }
 
   /**
@@ -166,6 +302,9 @@
         if (!Array.isArray(v)) return where + "[\"" + word + "\"] must be an array of previous words, e.g. [\"very\", \"so\"]";
         for (var i = 0; i < v.length; i++) {
           if (typeof v[i] !== "string" || !v[i].trim()) return where + "[\"" + word + "\"][" + i + "] must be a non-empty string (use \"^\" for no previous word)";
+          var parts = v[i].trim().split(/\s+/);
+          if (parts.length > 3) return where + "[\"" + word + "\"][" + i + "] \"" + v[i] + "\": previous words can be at most 3 words";
+          if (parts.length > 1 && parts.indexOf(NONE) !== -1) return where + "[\"" + word + "\"][" + i + "] \"" + v[i] + "\": \"^\" (no previous word) must be on its own, not inside a phrase";
         }
       }
       if (!n) return where + " is empty";
@@ -178,8 +317,11 @@
     NONE: NONE,
     reorder: reorder,
     validate: validate,
+    compile: compile,
     prevWordFromText: prevWordFromText,
+    prevWordsFromText: prevWordsFromText,
     prevKey: prevKey,
+    phraseKey: phraseKey,
   };
 
   if (typeof module !== "undefined" && module.exports) {

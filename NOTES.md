@@ -106,12 +106,13 @@ mode (`keypad.inputMode`: T9, Abc, abc, ABC, 123):
 
 - `thisDown - lastKeptDown[key] < COOLDOWN_<mode>` → drop, regardless of hold.
 
-Default is **110 ms** (down-to-down) in every mode; set `0` to disable it.
+Default is **125 ms** (down-to-down) in every mode, with
+`GAP_HARD=GAP_SOFT=HOLD_SHORT=0`; set `0` to disable it.
 For “at most one press of a key per second”, set the cooldowns to 1000 and
 `GAP_HARD=GAP_SOFT=HOLD_SHORT=0`. For ~5 same-key presses/sec, use
 `≈200` (down-to-down, exact).
 
-Select (Enter) gets only `SELECT_COOLDOWN` (default 1000 ms, any mode): a
+Select (Enter) gets only `SELECT_COOLDOWN` (default 500 ms, any mode): a
 second Enter keydown within that time of the last kept one is dropped with its
 keypress/keyup. No gap rules and no deferral apply to Enter.
 

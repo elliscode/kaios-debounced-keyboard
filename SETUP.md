@@ -121,14 +121,15 @@ ADB_VENDOR_KEYS=~/.config/kaios/adbkey tools/reverse-all.sh
 - Open **Messages** → new message. The suggestion bar must be **soft pink**
   (stock is gray).
 - Open `http://keyboard.localhost/config.html`.
-  - Default same-key cooldown is **110 ms**.
+  - Default same-key cooldown is **125 ms** (gap rules off), Select
+    cooldown **500 ms**.
   - Press **100 ms cooldown** (or **1 s cooldown**) → **Save**.
   - Type `666666` fast, then `64646`. Same-key repeats are limited;
     alternating keys are untouched.
 - Predictive (T9) mode: press `4` → **I** is the first word. Type `headed`,
   space, then `4663` → **home**.
 - Select: in Messages, type a word in predictive mode and press Select once.
-  The word is committed and nothing is sent. Wait ~1 s and press Select again
+  The word is committed and nothing is sent. Wait ~0.5 s and press Select again
   to send.
 - Optional: enable **Show JS marker** → Save. The candidate bar gets a left
   edge: green = JS active + the current mode's cooldown > 0, yellow = JS

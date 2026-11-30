@@ -19,6 +19,14 @@ const ctx = {
 };
 let clock = 0;
 ctx.window = ctx;
+// Fixed settings, independent of the shipped defaults (which turn the gap
+// rules off): the gap / soft-window code paths are still tested here.
+ctx.DebounceConfig = { values: {
+  enabled: true, GAP_HARD: 45, GAP_SOFT: 60, HOLD_SHORT: 30,
+  COOLDOWN: 110, COOLDOWN_T9: 110, COOLDOWN_Abc: 110, COOLDOWN_abc: 110,
+  COOLDOWN_ABC: 110, COOLDOWN_123: 110, SELECT_COOLDOWN: 1000,
+  showMarker: false, debug: false,
+} };
 vm.createContext(ctx);
 
 const seen = [];
