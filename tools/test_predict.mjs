@@ -10,7 +10,37 @@ const require = createRequire(import.meta.url);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const Core = require(join(ROOT, "app/js/predict_core.js"));
 const { reorder, validate, prevWordFromText, prevWordsFromText, compile, DEFAULTS } = Core;
-const R = DEFAULTS.rules;
+// Fixed rule set for the reorder tests (the original built-in defaults), so
+// changing DEFAULTS doesn't change what these tests check.
+const R = {
+  "4":    { "first": "I" },
+  "463":  { "first": "god" },
+  "9255": { "first": "y'all" },
+  "43": {
+    "he": ["said", "when", "because", "then", "think", "hope", "until", "and", "but"],
+    "if": ["even", "as", "see", "what", "only", "check", "ask", "wonder", "matter"]
+  },
+  "46": {
+    "I'm": ["^", "and", "but", "because", "think", "guess", "hope", "now"],
+    "go":  ["to", "let's", "lets", "can", "will", "should", "gotta", "wanna", "must", "i'll", "could"],
+    "in":  ["come", "get", "is", "was", "be", "log", "sign", "check", "live", "put", "plug", "all", "back"]
+  },
+  "4663": {
+    "home": ["headed", "heading", "head", "going", "went", "back", "at", "get", "got", "getting", "come", "came", "coming", "walking", "walked", "driving", "drove", "way"],
+    "good": ["very", "so", "pretty", "a", "looks", "feel", "feels", "is", "too"]
+  },
+  "66": {
+    "no": ["^", "oh", "say", "said", "says", "there's", "theres", "have", "had", "has", "got", "with", "means", "yes", "or", "absolutely", "definitely", "almost", "no"],
+    "on": ["come", "hold", "turn", "turned", "put", "going", "based", "depends", "rely", "count", "log", "logged", "sign", "keep", "go", "goes", "went", "right", "click", "tap", "sit", "work", "working", "focus", "agree", "comment", "catch", "move", "moving", "carry", "and", "so", "early", "later", "out", "back", "it's", "its", "still"]
+  },
+  "363": {
+    "D&D": ["play", "playing", "played", "plays", "our", "run", "running", "ran", "dm", "dming", "love", "about", "weekly", "some", "more", "tonight's"]
+  },
+  "64448": {
+    "might": ["i", "you", "we", "they", "he", "she", "it", "that", "this", "which", "who", "there", "and"],
+    "night": ["last", "good", "every", "all", "one", "the", "a", "at", "late", "tomorrow", "date", "movie", "game", "friday", "saturday", "sunday", "monday", "tuesday", "wednesday", "thursday"]
+  }
+};
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -31,7 +61,7 @@ test("4663 prev the, already in rule order -> same array", () => {
   assert.equal(ro(list, "4663", "the"), list);
 });
 test("463 -> god", () => assert.deepEqual(ro(["hoe", "god", "ice"], "463", null), ["god", "hoe", "ice"]));
-test("9292 -> wawa inserted", () => assert.deepEqual(ro(["wax", "yaw"], "9292", "a"), ["wawa", "wax", "yaw"]));
+test("9255 -> y'all inserted", () => assert.deepEqual(ro(["walk", "wall"], "9255", "a"), ["y'all", "walk", "wall"]));
 test("46 no prev (^) -> I'm inserted, then rule order", () => assert.deepEqual(ro(["in", "go", "im"], "46", null), ["I'm", "go", "in", "im"]));
 test("46 no prev (^) -> I'm moved, TouchPal i'm deduped", () => assert.deepEqual(ro(["in", "i'm", "go"], "46", "^"), ["I'm", "go", "in"]));
 test("46 prev to -> go", () => assert.deepEqual(ro(["in", "go", "im"], "46", "to"), ["go", "I'm", "in", "im"]));
@@ -49,7 +79,7 @@ test("64448 prev last -> night", () => assert.deepEqual(ro(["might", "night"], "
 test("no rule -> same array", () => { const l = ["in", "go"]; assert.equal(ro(l, "4466", "x"), l); assert.deepEqual(l, ["in", "go"]); });
 test("input is never mutated", () => { const l = ["g", "h", "i"]; ro(l, "4", null); assert.deepEqual(l, ["g", "h", "i"]); });
 test("idempotent (arrow keys re-run it)", () => {
-  for (const [list, d, p] of [[["g", "h", "i", "I"], "4", null], [["good", "home"], "4663", "headed"], [["wax"], "9292", null], [["end"], "363", "play"], [["in", "go"], "46", null]]) {
+  for (const [list, d, p] of [[["g", "h", "i", "I"], "4", null], [["good", "home"], "4663", "headed"], [["walk"], "9255", null], [["end"], "363", "play"], [["in", "go"], "46", null]]) {
     const once = ro(list, d, p);
     const twice = ro(once, d, p);
     assert.deepEqual(twice, once, d);

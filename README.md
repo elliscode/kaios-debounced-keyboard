@@ -212,7 +212,7 @@ touched and cost one object lookup per key press.
   "enabled": true,
   "rules": {
     "4":    { "first": "I" },
-    "9292": { "first": "wawa" },
+    "9255": { "first": "y'all" },
     "46": {
       "I'm": ["^", "and", "but", "because"],
       "go":  ["to", "let's", "can", "will"]
@@ -230,7 +230,7 @@ touched and cost one object lookup per key press.
 ```
 
 - `"first"`: always put that word first. It is added even if TouchPal doesn't
-  offer it (`9292` → "wawa").
+  offer it (`9255` → "y'all").
 - Any other key is a word, mapped to the previous words that should move it
   ahead. A previous word can be a phrase of up to 3 words (`"had to"`). It
   matches when the words before the cursor end with it. A `.` `!` `?` or new
