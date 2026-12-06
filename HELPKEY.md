@@ -1,0 +1,225 @@
+# Quick dial key remap (plan, not built yet)
+
+The key on the side of the 2780 (the "quick dial" key) does nothing useful
+on this phone. Three presses show "Quick Dial Disabled", and every other
+press pattern does nothing. The plan: let 1 press, 2 presses, 3 presses and
+a long press each run an action chosen on the keyboard config page, with
+"No action" as one of the choices.
+
+This patches the Launcher, like DIALER.md. Both changes go into **one**
+Launcher build (see "Build and deploy").
+
+## How the key works now
+
+Gecko reports the key as `key: "Help"`. Two apps handle it.
+
+### System app (`js/hardware_buttons.js`, `helpKeyHandle`)
+
+It works out the press pattern on keyup, using 600 ms timers, and writes a
+system setting. It doesn't run any action itself.
+
+| Pattern | Setting written | When |
+|---|---|---|
+| 1 press | `accessibilitymode.helpkey.pressed` = `onepressed_true` (lid open) or `onepressed_false` (lid closed) | 600 ms after the press |
+| 2 presses | `accessibilitymode.helpkey.pressed` = `dblpressed` | 600 ms after the 2nd press |
+| 3 presses | `quickdialmode.help.keypress` = `triplepress` | right away, on the 3rd keyup |
+| Held 3 s | `accessibilitymode.helpkey.pressed` = `longpressed` | at 3 s, while still held |
+
+Other details:
+
+- The key is ignored until setup (FTU) is finished.
+- With the lid closed, every press also turns the outside screen on or off
+  (`extscreen-toggle`). If that screen was off, the press-counting state is
+  reset, so 2 and 3 presses probably don't register with the lid closed.
+  Not tested.
+
+### Launcher (`dist/app.bundle.js`)
+
+It watches those settings. Both watchers are watch-only (4th argument
+`true`): they don't fire with the stored value when the Launcher starts, only
+on a new write. So a value left over from before a reboot doesn't fire at
+boot.
+
+- `QuickDialHelper.register()` watches `quickdialmode.help.keypress`. On
+  `triplepress` it reads `quickdialmode.enabled` and `quickdial.number.info`
+  and either dials that number or shows the "Quick Dial Disabled" dialog
+  (that's what this phone shows).
+- The ICE/SOS module watches `accessibilitymode.helpkey.pressed`:
+  - `dblpressed` / `longpressed` → `_dblOrLongPressed()`. If SOS is on
+    (`_smOn && _sosCallOn`) it starts the SOS call/message process.
+    Otherwise it opens an app named "Assistant", but only when
+    `AppStore.customApps` isn't `"0"` and that app is installed. On this
+    phone neither is true, so nothing happens.
+  - `onepressed_true` → `_popUsage()`, which shows an SOS hint toast only
+    when SOS is on. Nothing happens on this phone.
+
+## Actions
+
+Each of the four patterns gets one of these:
+
+| Action | Value stored | What it does |
+|---|---|---|
+| Default | `default` | Leave it to the stock code (the table above) |
+| No action | `none` | Nothing. For 3 presses this also stops the "Quick Dial Disabled" dialog |
+| Open app | `app:<manifest URL>` | `window.open(url, "_blank", "kind=app,noopener=yes")`, the same call the Launcher's own `launch()` uses |
+| Flashlight | `flashlight` | Turn the flashlight on/off. The Launcher already has the `flashlight` permission |
+
+"Record audio" is "Open app" pointed at a recorder app. If the stock
+recorder doesn't fit, write a small recorder app of our own that starts
+recording when it opens. That would be a separate project, and the Launcher
+doesn't get microphone access.
+
+**Don't add a "run this JavaScript" action that `eval`s text from a
+setting.** The Launcher has telephony, SMS, contacts and settings
+permissions, and any app with `settings` access (the keyboard included) can
+write a setting. A stored script would let any of them run code with the
+Launcher's permissions. If a custom script is wanted, add it as a named
+action in `media/helpkey.js` and ship it in the build, like `flashlight`.
+
+Defaults when a setting is missing or can't be read: `default` for all four
+patterns, so an unconfigured phone behaves like stock.
+
+## The patch
+
+1. **`media/helpkey.js`**, prepended to `dist/app.bundle.js` (same step as
+   `media/dial_debounce.js` in DIALER.md). It defines
+   `window.__helpKey(value, sosOn)`. It returns `true` when it handled the
+   press, so the stock code is skipped, and `false` to let the stock code run.
+   - Map the setting value to a pattern: `onepressed_true` → `single`,
+     `dblpressed` → `double`, `triplepress` → `triple`, `longpressed` →
+     `long`. Return `false` for `onepressed_false` (lid closed) and anything
+     unknown.
+   - If `sosOn` and the pattern is `double` or `long`, return `false`. SOS
+     always wins.
+   - Read the action from the cached settings (below). `default` → return
+     `false`. `none` → return `true`. Otherwise run the action, catch any
+     error, and return `true`.
+   - Log `[helpkey] <pattern> -> <action>` (and `[helpkey] error …`) with
+     `dump()`.
+   - The settings `helpkey.action.single`, `helpkey.action.double`,
+     `helpkey.action.triple` and `helpkey.action.long` are read once with
+     `SettingsObserver.getValue` and kept up to date with
+     `SettingsObserver.observe(name, "default", cb, true)`.
+     `SettingsObserver` is loaded by `index.html` before the bundle. Start
+     reading on the first call if it isn't ready when the script runs. A
+     change on the config page then takes effect on the next press, with no
+     reboot.
+   - Flashlight: `navigator.b2g.getFlashlightManager()` then toggle
+     `flashlightEnabled` (what the Launcher's own flashlight helper does).
+
+2. **Two exact-match edits** in `dist/app.bundle.js` (each anchor matches
+   once in the stock bundle; checked):
+
+   Triple press, in `QuickDialHelper.register()`. Replace
+
+   ```
+   "triplepress"===t&&SettingsObserver.getValue("quickdialmode.enabled")
+   ```
+
+   with
+
+   ```
+   "triplepress"===t&&!(window.__helpKey&&window.__helpKey(t,!1))&&SettingsObserver.getValue("quickdialmode.enabled")
+   ```
+
+   Single, double and long press, in the ICE module (`t` is the module,
+   `e` the setting value). Replace
+
+   ```
+   SettingsObserver.observe("accessibilitymode.helpkey.pressed","",function(e){if(dump("ice help key pressed:"+e),
+   ```
+
+   with
+
+   ```
+   SettingsObserver.observe("accessibilitymode.helpkey.pressed","",function(e){if(window.__helpKey&&window.__helpKey(e,!!(t._smOn&&t._sosCallOn)))return;if(dump("ice help key pressed:"+e),
+   ```
+
+   Triple press passes `sosOn = false`: stock 3 presses is quick dial, not
+   SOS.
+
+3. **Config page.** A "Quick dial key" section in `config.html` /
+   `config.js` with four dropdowns (1 press, 2 presses, 3 presses, long
+   press). Each lists Default, No action, Flashlight, and the installed apps.
+   It saves to the `helpkey.action.*` system settings. The keyboard's
+   manifest already has `settings: readwrite`.
+   - App list: the keyboard can't list installed apps. The Launcher can
+     (`AppStore.apps`). `media/helpkey.js` writes a short list to a setting
+     `helpkey.apps` (JSON: `[{name, manifestUrl}]`, from `AppStore.apps`,
+     leaving out the Launcher itself) once at startup and when apps change.
+     The config page reads it. If it's empty, show a text field for a
+     manifest URL instead.
+   - The same open question as in DIALER.md: test first that the config
+     page can **write** a system setting. `config.html` doesn't load
+     `lib_session.js` / `settings_observer.js` yet; the keyboard's
+     `index.html` does. Answer this once for both plans.
+   - The 1-press dropdown says it only works with the lid open.
+
+## Build and deploy
+
+The Launcher has one `application.zip`. The dialer debounce and this remap
+both patch it, so they have to be built together: deploying one build
+without the other's edits undoes it.
+
+- One `launcher` entry in `tools/build_media_apps.py` that prepends
+  `media/dial_debounce.js` and `media/helpkey.js` and applies all three
+  anchor edits. If this is built before the debounce, build it so the
+  debounce can be added to the same entry later.
+- Same endpoints, log tags and `.gitignore` entries as DIALER.md: `/pN`
+  deploy, `/qN` rollback, `ldeploy` / `lrecover`. Add log tag `helpkey`.
+- Update OTHER_APPS.md, CLAUDE.md and README.md (the config page section).
+
+## Checks before deploying
+
+- Each anchor matches once, and `node --check` passes on the patched bundle.
+- A Node test of `__helpKey` with a stubbed `SettingsObserver`, `window.open`
+  and `dump`:
+  - each pattern runs its action;
+  - `default` returns `false`, `none` returns `true` and does nothing;
+  - `onepressed_false` and unknown values return `false`;
+  - `dblpressed` / `longpressed` with `sosOn` return `false`, whatever the
+    setting says;
+  - an action that throws still returns `true` and logs `[helpkey] error`;
+  - a missing setting acts as `default`.
+- The SHA-256 of the phone's `/system/b2g/webapps/launcher/application.zip`
+  matches the stock copy the build used.
+
+## Testing on the phone
+
+Before building anything, check that the phone writes the settings and the
+Launcher sees them:
+
+```
+adb logcat -v time | grep -iE "helpHandle|help key pressed|help keypress"
+```
+
+- Press each pattern twice in a row. **Does the second press of the same
+  pattern log again?** Writing a setting with the value it already has may
+  not notify watchers. Stock 3 presses showing the dialog every time
+  suggests it does, but check each pattern. If it doesn't, `media/helpkey.js`
+  also has to clear the setting (write `""`) after each press, and the
+  callbacks must ignore `""`.
+- Try 2 and 3 presses with the lid closed, to confirm the counting problem
+  described above.
+
+After deploying and rebooting (`adb logcat -d | grep -E "ldeploy|helpkey"`):
+
+- With every action set to Default, the phone behaves like stock (the
+  dialog on 3 presses).
+- Set each pattern to a different action and press each one. Set 3 presses to
+  No action and check that the dialog is gone.
+- Change a setting on the config page, then press without rebooting.
+- With the phone locked: see what "Open app" does. The app may only show
+  after unlocking. If that's a problem, skip actions while locked.
+- If SOS is ever turned on, 2 presses and long press must still start SOS.
+
+## Risks
+
+- Same as DIALER.md: the Launcher is the home screen. If the patched one
+  doesn't start, getting to the browser to run `/qN` is hard. Test on a
+  spare phone first.
+- An action that throws is caught in `__helpKey`, so it can't break the
+  stock press handling or the rest of the Launcher.
+- 1 press always waits 600 ms, because the System app waits for a possible
+  2nd press. Changing that means patching the System app, which is out of
+  scope (a broken System app means a factory reset).
