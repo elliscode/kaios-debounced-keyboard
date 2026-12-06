@@ -1,7 +1,6 @@
 // test_predict.mjs — plain-Node tests for app/js/predict_core.js.
 // Run: node tools/test_predict.mjs
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import assert from "node:assert/strict";
@@ -215,10 +214,9 @@ test("prevWordsFromText", () => {
 
 // --- validate --------------------------------------------------------------
 test("defaults are valid", () => assert.equal(validate(DEFAULTS), null));
-test("profiles/predict.json matches the built-in defaults", () => {
-  const file = JSON.parse(readFileSync(join(ROOT, "profiles/predict.json"), "utf8"));
-  assert.equal(validate(file), null);
-  assert.deepEqual(file, DEFAULTS);
+test("defaults come from profiles/predict.json", () => {
+  assert.ok(Object.keys(DEFAULTS.rules).length > 0, "no default rules: profiles/predict.json didn't load");
+  assert.deepEqual(DEFAULTS, require(join(ROOT, "profiles/predict.json")));
 });
 test("validate rejects bad input with a message", () => {
   const bad = [

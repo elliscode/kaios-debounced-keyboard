@@ -249,8 +249,11 @@ touched and cost one object lookup per key press.
   TouchPal's casing if TouchPal offers it.
 - Arrow keys still scroll through the whole list after a reorder.
 
-The full default set is in `profiles/predict.json`.
-There are three ways to change it, all on `config.html` under **Prediction
+The full default set is in `profiles/predict.json`, the only copy:
+`make build` puts it into the packaged `js/predict_core.js`. Change the
+defaults there, not in the JS.
+
+There are three ways to change the rules the phone uses, all on `config.html` under **Prediction
 rules**:
 
 1. **Edit on the phone**: change the JSON, **Validate**, **Save**.
@@ -282,12 +285,15 @@ shows what a rule does to a sample list without typing. Run the unit tests with
 
 ## Other apps
 
-The repo also patches three stock apps. Each one is optional and installs on
+The repo also patches four stock apps. Each one is optional and installs on
 its own, with its own deploy endpoint:
 
 - **Gallery** (`/gN`): opens and lists photos faster.
 - **Video** (`/vN`): opens faster, and the list no longer stops at 10 videos.
 - **System / browser** (`/sN`): Top Sites grow by rows of 3, and the KaiStore
   apps row is removed. Test this one on a spare phone first.
+- **Launcher / home screen** (`/pN`): the quick dial key on the side runs an
+  action you pick for 1, 2, 3 presses and a long press (open an app,
+  flashlight, nothing). Set on `config.html` under **Quick dial key**.
 
 Details, building and rollback: OTHER_APPS.md.

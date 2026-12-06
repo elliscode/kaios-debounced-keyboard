@@ -9,6 +9,12 @@
   <script defer src="js/predict_config.js"></script>
   <script defer src="js/keypad_emoji.js"></script>
   <script defer src="js/config.js"></script>
+  <!-- Quick dial key: system settings, via the same shared scripts as index.html -->
+  <script defer src="http://shared.localhost/js/utils/common/lazy_loader.js"></script>
+  <script defer src="http://shared.localhost/js/session/task_scheduler.js"></script>
+  <script defer src="http://shared.localhost/js/session/lib_session.js"></script>
+  <script defer src="http://shared.localhost/js/session/settings/settings_observer.js"></script>
+  <script defer src="js/helpkey_config.js"></script>
   <style>
     :root { color-scheme: dark; }
     html, body { margin: 0; padding: 0; background: #111; color: #eee;
@@ -32,7 +38,9 @@
     .buttons { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
     button { font-size: 15px; min-height: 42px; padding: 8px 12px; border-radius: 6px;
       border: 1px solid #666; background: #2a2a2a; color: #fff; }
-    button:focus, input:focus, textarea:focus { outline: 3px solid #d98aa8; outline-offset: 1px; }
+    .stack select { box-sizing: border-box; width: 100%; font-size: 15px; padding: 8px 6px;
+      background: #222; color: #fff; border: 1px solid #555; border-radius: 4px; }
+    button:focus, input:focus, textarea:focus, select:focus { outline: 3px solid #d98aa8; outline-offset: 1px; }
     .status { margin-top: 12px; font-size: 14px; color: #9f9; white-space: pre-wrap; }
     .status.error { color: #f88; }
     #pr-test-out { margin-top: 8px; padding: 8px; background: #1b1b1b; border: 1px solid #333;
@@ -90,6 +98,36 @@
     <button id="sc-defaults" type="button">Reset to defaults</button>
   </div>
   <div id="sc-status" class="status"></div>
+
+  <h2>Quick dial key</h2>
+  <p class="hint">The key on the side of the phone. Needs the patched home screen
+    (Launcher, <code>/pN</code>). Saved in the phone's system settings; applies on the
+    next press. Default = what the phone does without the patch.</p>
+  <div class="stack">
+    <label for="hk-single">1 press (lid open only; runs 0.6 s after the press)</label>
+    <select id="hk-single"></select>
+    <div><label for="hk-single-url">Manifest URL</label>
+      <input id="hk-single-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+    <label for="hk-double">2 presses</label>
+    <select id="hk-double"></select>
+    <div><label for="hk-double-url">Manifest URL</label>
+      <input id="hk-double-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+    <label for="hk-triple">3 presses (stock: "Quick Dial Disabled")</label>
+    <select id="hk-triple"></select>
+    <div><label for="hk-triple-url">Manifest URL</label>
+      <input id="hk-triple-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+    <label for="hk-long">Long press (hold 3 s)</label>
+    <select id="hk-long"></select>
+    <div><label for="hk-long-url">Manifest URL</label>
+      <input id="hk-long-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+  </div>
+  <p class="hint">If SOS is turned on, 2 presses and long press always start SOS.</p>
+  <div class="buttons">
+    <button id="hk-save" type="button">Save</button>
+    <button id="hk-reload" type="button">Reload</button>
+    <button id="hk-defaults" type="button">All default</button>
+  </div>
+  <div id="hk-status" class="status">Loading…</div>
 
   <h2>Prediction rules</h2>
   <p class="hint">Predictive (T9) mode only. Reorders TouchPal's word list for a digit

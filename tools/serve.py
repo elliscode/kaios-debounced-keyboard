@@ -11,6 +11,8 @@ Serves:
   /l   read-only listing of vroot (deploy/vroot_list.js)
   /s   System app deploy (browser Top Sites); test on a spare phone first
   /t   System app rollback (only works while the System app still runs)
+  /p   Launcher deploy (quick dial key actions); test on a spare phone first
+  /q   Launcher rollback
   Each also answers with any number after the letter (/d7, /g3, ...), so every
   import can use a URL the phone has never seen.
   /    anything else from this repo (handy for reading files)
@@ -36,6 +38,8 @@ ALIASES = {
     "/l": "deploy/vroot_list.js",
     "/s": "build/deploy_system.js",
     "/t": "build/recover_system.js",
+    "/p": "build/deploy_launcher.js",
+    "/q": "build/recover_launcher.js",
 }
 
 
@@ -90,6 +94,7 @@ def main():
     print(f"deploy:   javascript:import('http://{host}:{args.port}/d')", flush=True)
     print(f"rollback: javascript:import('http://{host}:{args.port}/r')", flush=True)
     print("gallery:  /gN deploy, /hN rollback   video: /vN deploy, /wN rollback", flush=True)
+    print("launcher: /pN deploy, /qN rollback", flush=True)
     httpd.serve_forever()
 
 

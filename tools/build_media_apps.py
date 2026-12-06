@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""build_media_apps.py — build patched Gallery / Video packages and their
-deploy + rollback modules.
+"""build_media_apps.py — build patched stock app packages (Gallery, Video,
+System, Launcher) and their deploy + rollback modules.
 
 Input:  vendor/stock/<app>/application.zip + manifest.webmanifest
         vendor/stock/shared/application.zip (for js/utils/media/mediadb.js)
         (from tools/pull_stock.sh; KaiOS's code, not committed)
-        media/perf_log.js (timing logger)
+        media/perf_log.js (timing logger), media/helpkey.js (launcher)
 Output: build/<app>/application.zip     patched + META-INF shim
         build/deploy_<app>.js           self-contained deploy (served as /gN, /vN)
         build/recover_<app>.js          rollback (served as /hN, /wN)
@@ -13,8 +13,8 @@ Output: build/<app>/application.zip     patched + META-INF shim
 Each edit is an exact string replacement that must match exactly once, so a
 different stock build fails loudly instead of being patched in the wrong place.
 
-Usage: python3 tools/build_media_apps.py [gallery] [video] [system]
-(no arguments: gallery and video; system only when named)
+Usage: python3 tools/build_media_apps.py [gallery] [video] [system] [launcher]
+(no arguments: gallery and video; system and launcher only when named)
 """
 import hashlib
 import json
@@ -248,6 +248,28 @@ APPS = {
              "@media (prefers-text-size: large) {"),
         ],
     },
+    # The Launcher (home screen + dialer). CAREFUL: if it doesn't start, it is
+    # hard to reach the browser to run the rollback (/qN). Test on a spare
+    # phone. HELPKEY.md: quick dial key actions. DIALER.md (dialer debounce,
+    # not built yet) patches the same bundle and goes into this entry too.
+    "launcher": {
+        "deploy_tag": "ldeploy",
+        "recover_tag": "lrecover",
+        # (file in the package, our file prepended to it)
+        "prepend": [
+            ("dist/app.bundle.js", "media/helpkey.js"),
+        ],
+        "edits": [
+            # 3 presses: QuickDialHelper.register()
+            ("dist/app.bundle.js",
+             '"triplepress"===t&&SettingsObserver.getValue("quickdialmode.enabled")',
+             '"triplepress"===t&&!(window.__helpKey&&window.__helpKey(t,!1))&&SettingsObserver.getValue("quickdialmode.enabled")'),
+            # 1 press, 2 presses, long press: the ICE/SOS module (t = module).
+            ("dist/app.bundle.js",
+             'SettingsObserver.observe("accessibilitymode.helpkey.pressed","",function(e){if(dump("ice help key pressed:"+e),',
+             'SettingsObserver.observe("accessibilitymode.helpkey.pressed","",function(e){if(window.__helpKey&&window.__helpKey(e,!!(t._smOn&&t._sosCallOn)))return;if(dump("ice help key pressed:"+e),'),
+        ],
+    },
 }
 
 
@@ -306,18 +328,34 @@ def build(app):
         src = open(target, encoding="utf-8").read()
         open(target, "w", encoding="utf-8").write(prepend_after_use_strict(src, perf))
 
-    # 2. Our MediaDB copy (gallery / video only), then the code edits.
+    # 2. Our scripts prepended to package files (launcher).
+    for rel, ours in cfg.get("prepend", []):
+        code = open(os.path.join(ROOT, ours), encoding="utf-8").read()
+        target = os.path.join(work, rel)
+        src = open(target, encoding="utf-8").read()
+        open(target, "w", encoding="utf-8").write(prepend_after_use_strict(src, code))
+
+    # 3. Our MediaDB copy (gallery / video only), then the code edits.
     if cfg.get("perf_tag"):
         add_mediadb(work, app)
     apply_edits(work, cfg["edits"])
 
-    # 3. origin = app name in the zip's manifest, as the keyboard build does.
+    # 4. Every patched .js file must still parse.
+    touched = {rel for rel, _ in cfg.get("prepend", [])} | {rel for rel, _, _ in cfg["edits"]}
+    for rel in sorted(touched):
+        if rel.endswith(".js") and shutil.which("node"):
+            r = subprocess.run(["node", "--check", os.path.join(work, rel)],
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                sys.exit(f"node --check failed on patched {rel}:\n{r.stderr}")
+
+    # 5. origin = app name in the zip's manifest, as the keyboard build does.
     man_path = os.path.join(work, "manifest.webmanifest")
     m = json.load(open(man_path, encoding="utf-8"))
     m.setdefault("b2g_features", {})["origin"] = app
     json.dump(m, open(man_path, "w", encoding="utf-8"), separators=(",", ":"))
 
-    # 4. Zip (stable order, no extra attrs) + META-INF shim.
+    # 6. Zip (stable order, no extra attrs) + META-INF shim.
     plain = os.path.join(out, "application.plain.zip")
     files = []
     for dp, dn, fn in os.walk(work):
@@ -337,7 +375,7 @@ def build(app):
     shutil.copyfile(stock_man, os.path.join(out, "manifest.webmanifest"))
     shutil.rmtree(work)
 
-    # 5. Deploy + rollback modules.
+    # 7. Deploy + rollback modules.
     deploy_js = os.path.join(ROOT, "build", f"deploy_{app}.js")
     subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "build_selfcontained_deploy.py"),
                     "--app", app, "--zip", signed,

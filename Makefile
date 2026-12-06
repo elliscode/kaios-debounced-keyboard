@@ -10,6 +10,10 @@ pull-stock:
 media:
 	python3 tools/build_media_apps.py
 
+# Launcher (quick dial key actions): only when asked for. See HELPKEY.md.
+launcher:
+	python3 tools/build_media_apps.py launcher
+
 serve:
 	python3 tools/serve.py
 
@@ -17,5 +21,6 @@ test:
 	node tools/test_predict.mjs
 	node tools/test_emoji.mjs
 	node tools/test_debounce_keys.mjs
+	node tools/test_helpkey.mjs
 
-.PHONY: build serve test pull-stock media
+.PHONY: build serve test pull-stock media launcher

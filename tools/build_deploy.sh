@@ -33,6 +33,25 @@ json.dump(m, open(p, "w"), separators=(",", ":"))
 PY
 }
 
+# Put profiles/predict.json (the only copy of the built-in prediction rules)
+# into the packaged predict_core.js, in place of its placeholder.
+inject_predict_defaults() {
+  python3 -I - "$ROOT/profiles/predict.json" "$1" <<'PY'
+import json, sys
+src, target = sys.argv[1], sys.argv[2]
+d = json.load(open(src, encoding="utf-8"))
+if not isinstance(d, dict) or not isinstance(d.get("rules"), dict) or not d["rules"]:
+    sys.exit(f"{src}: expected an object with a non-empty \"rules\" object")
+marker = "/*@predict-defaults@*/ null"
+s = open(target, encoding="utf-8").read()
+if s.count(marker) != 1:
+    sys.exit(f"{target}: expected the placeholder {marker!r} once, found {s.count(marker)}")
+s = s.replace(marker, json.dumps(d, ensure_ascii=True, separators=(",", ":")))
+open(target, "w", encoding="utf-8").write(s)
+print(f"predict defaults: {len(d['rules'])} rules from {src}")
+PY
+}
+
 build_one() {
   local name="$1" src="$2" out="$ROOT/build/$3"
   local work="$ROOT/build/.work-$name"
@@ -42,6 +61,8 @@ build_one() {
   cp -R "$src"/. "$work"/
   find "$work" -name '.DS_Store' -delete
   inject_origin "$work/manifest.webmanifest"
+  inject_predict_defaults "$work/js/predict_core.js"
+  if command -v node >/dev/null; then node --check "$work/js/predict_core.js"; fi
 
   ( cd "$work" && zip -r -X -q "$out/application.plain.zip" . )
   python3 -I "$ROOT/tools/add_meta_inf.py" \

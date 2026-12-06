@@ -10,6 +10,9 @@ Settings and prediction rules: README.md.
   build. The phone deploys `build/deploy_selfcontained.js` (via `/dN`), which
   embeds its own copy of the zip. `tools/build_deploy.sh` alone rebuilds only
   `build/deploy/application.zip` and leaves the deploy file stale.
+- The built-in prediction rules live only in `profiles/predict.json`. The
+  build replaces the `/*@predict-defaults@*/ null` placeholder in the packaged
+  `predict_core.js` with it; Node tests `require` the file.
 - A deploy needs, in order: `serve.py` running on the Mac, `adb reverse
   tcp:8088 tcp:8088` (`tools/reverse-all.sh`), the JScalated loader on the
   System page, then `javascript:import('http://127.0.0.1:8088/dN')` with a
@@ -53,6 +56,23 @@ Settings and prediction rules: README.md.
 - `dir.get(name)` on the System page's apps storage **does not fail for a
   missing name**: it returns a Directory and leaves an empty directory
   behind. Check existence with `getFilesAndDirectories()`, never with `get()`.
+
+## Launcher (quick dial key, HELPKEY.md)
+
+- `make launcher` (= `tools/build_media_apps.py launcher`), `/pN` deploy,
+  `/qN` rollback, log tags `ldeploy`, `lrecover`, `helpkey`. It prepends
+  `media/helpkey.js` to `dist/app.bundle.js`. Test: `tools/test_helpkey.mjs`.
+  DIALER.md's debounce goes into this same entry (one Launcher package).
+- The Launcher is the home screen: if it doesn't start, reaching the browser
+  for `/qN` is hard. Compare the phone's launcher zip SHA-256 with
+  `vendor/stock/launcher/SHA256SUMS.txt` first.
+- **`dump()` from the System app and the Launcher doesn't reach logcat.** Use
+  `console.log` (shows as `I/Gecko ... console.log:`). The side key doesn't
+  show in the `IME SendKey` lines either.
+- Config page ↔ Launcher go through system settings (`helpkey.action.*`,
+  `helpkey.apps`), because the Launcher can't read the keyboard's
+  localStorage. `config.html` loads the shared `lib_session` /
+  `settings_observer` scripts for this (`js/helpkey_config.js`).
 
 ## Checking what's on the phone
 

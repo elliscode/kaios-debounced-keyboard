@@ -1,0 +1,158 @@
+// test_helpkey.mjs: tests media/helpkey.js (the Launcher's quick dial key
+// actions) with a stubbed SettingsObserver, window.open, flashlight and AppStore.
+// Run: node tools/test_helpkey.mjs
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const SRC = readFileSync(new URL("../media/helpkey.js", import.meta.url), "utf8");
+
+function load(stored = {}, opts = {}) {
+  const observers = {};
+  const opened = [];
+  const logs = [];
+  const writes = [];
+  const flash = { flashlightEnabled: false };
+  const timers = [];
+  const appStoreListeners = {};
+  const window = {};
+  const ctx = {
+    window,
+    console: { log: (m) => logs.push(String(m)) },
+    navigator: { b2g: { getFlashlightManager: () => Promise.resolve(flash) } },
+    setInterval: (fn) => { timers.push(fn); return timers.length; },
+    clearInterval: () => {},
+    setTimeout: (fn) => { fn(); return 0; },
+    clearTimeout: () => {},
+    Promise, JSON, Object, String,
+    SettingsObserver: {
+      observe(name, def, cb, observeOnly) {
+        assert.equal(observeOnly, false);
+        observers[name] = cb;
+        cb(Object.prototype.hasOwnProperty.call(stored, name) ? stored[name] : def, name);
+      },
+      setValue(list) { writes.push(...list); return Promise.resolve(); },
+    },
+  };
+  window.open = (url, target, features) => {
+    if (opts.openThrows) throw new Error("boom");
+    opened.push([url, target, features]);
+  };
+  if (opts.apps) {
+    window.AppStore = { apps: opts.apps, on: (ev, fn) => { appStoreListeners[ev] = fn; } };
+  }
+  vm.createContext(ctx);
+  vm.runInContext(SRC, ctx);
+  return { window, observers, opened, logs, writes, flash, timers, appStoreListeners };
+}
+
+const URL_CAM = "http://camera.localhost/manifest.webmanifest";
+const URL_REC = "http://recorder.localhost/manifest.webmanifest";
+let n = 0;
+async function test(name, fn) { try { await fn(); } catch (e) { console.error("FAIL: " + name); throw e; } n++; }
+
+await test("missing settings act as default (stock code runs)", () => {
+  const t = load();
+  for (const v of ["onepressed_true", "dblpressed", "triplepress", "longpressed"]) {
+    assert.equal(t.window.__helpKey(v, false), false);
+  }
+  assert.equal(t.opened.length, 0);
+});
+
+await test("each pattern runs its own action", async () => {
+  const t = load({
+    "helpkey.action.single": "app:" + URL_CAM,
+    "helpkey.action.double": "app:" + URL_REC,
+    "helpkey.action.triple": "none",
+    "helpkey.action.long": "flashlight",
+  });
+  assert.equal(t.window.__helpKey("onepressed_true", false), true);
+  assert.equal(t.window.__helpKey("dblpressed", false), true);
+  assert.equal(t.window.__helpKey("triplepress", false), true);
+  assert.equal(t.window.__helpKey("longpressed", false), true);
+  assert.deepEqual(t.opened.map((o) => o[0]), [URL_CAM, URL_REC]);
+  assert.equal(t.opened[0][2], "kind=app,noopener=yes");
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(t.flash.flashlightEnabled, true);
+  t.window.__helpKey("longpressed", false);
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(t.flash.flashlightEnabled, false);
+});
+
+await test("default returns false, none returns true and does nothing", () => {
+  const t = load({ "helpkey.action.single": "default", "helpkey.action.triple": "none" });
+  assert.equal(t.window.__helpKey("onepressed_true", false), false);
+  assert.equal(t.window.__helpKey("triplepress", false), true);
+  assert.equal(t.opened.length, 0);
+});
+
+await test("lid closed, empty and unknown values go to the stock code", () => {
+  const t = load({ "helpkey.action.single": "none" });
+  for (const v of ["onepressed_false", "", "bogus", undefined, null, "toString"]) {
+    assert.equal(t.window.__helpKey(v, false), false, String(v));
+  }
+});
+
+await test("SOS on: double and long always go to the stock code", () => {
+  const t = load({ "helpkey.action.double": "none", "helpkey.action.long": "app:" + URL_CAM,
+    "helpkey.action.single": "none" });
+  assert.equal(t.window.__helpKey("dblpressed", true), false);
+  assert.equal(t.window.__helpKey("longpressed", true), false);
+  assert.equal(t.window.__helpKey("onepressed_true", true), true);
+  assert.equal(t.opened.length, 0);
+});
+
+await test("an action that throws still returns true and logs an error", () => {
+  const t = load({ "helpkey.action.single": "app:" + URL_CAM }, { openThrows: true });
+  assert.equal(t.window.__helpKey("onepressed_true", false), true);
+  assert.ok(t.logs.some((l) => l.startsWith("[helpkey] error")));
+});
+
+await test("invalid stored values act as default", () => {
+  const t = load({
+    "helpkey.action.single": "app:javascript:alert(1)",
+    "helpkey.action.double": "eval",
+    "helpkey.action.triple": 42,
+    "helpkey.action.long": "app:",
+  });
+  for (const v of ["onepressed_true", "dblpressed", "triplepress", "longpressed"]) {
+    assert.equal(t.window.__helpKey(v, false), false);
+  }
+});
+
+await test("a setting change applies on the next press", () => {
+  const t = load();
+  assert.equal(t.window.__helpKey("triplepress", false), false);
+  t.observers["helpkey.action.triple"]("none");
+  assert.equal(t.window.__helpKey("triplepress", false), true);
+  t.observers["helpkey.action.triple"]("default");
+  assert.equal(t.window.__helpKey("triplepress", false), false);
+});
+
+await test("publishes launchable apps, skipping system roles, bookmarks and duplicates", () => {
+  const apps = [
+    { type: "app", manifestUrl: URL_REC, displayName: "Recorder", manifest: { name: "Recorder" } },
+    { type: "app", manifestUrl: "http://system.localhost/manifest.webmanifest", manifest: { role: "system" } },
+    { type: "bookmark", manifestUrl: "https://example.com", displayName: "Ex" },
+    { type: "folder", manifestUrl: "f", items: [
+      { type: "app", manifestUrl: URL_CAM, manifest: { name: "Camera" } },
+      { type: "app", manifestUrl: URL_REC, displayName: "Recorder" },
+    ] },
+  ];
+  const t = load({}, { apps });
+  t.timers[0]();
+  assert.equal(t.writes.length, 1);
+  assert.equal(t.writes[0].name, "helpkey.apps");
+  assert.deepEqual(JSON.parse(t.writes[0].value), [
+    { name: "Camera", manifestUrl: URL_CAM },
+    { name: "Recorder", manifestUrl: URL_REC },
+  ]);
+  // Unchanged list: no second write. A new app: written again.
+  t.appStoreListeners.change();
+  assert.equal(t.writes.length, 1);
+  apps.push({ type: "app", manifestUrl: "http://notes.localhost/manifest.webmanifest", displayName: "Notes" });
+  t.appStoreListeners.change();
+  assert.equal(t.writes.length, 2);
+});
+
+console.log(`test_helpkey: ${n} tests passed`);

@@ -1,6 +1,6 @@
-# Other patched apps (Gallery, Video, System)
+# Other patched apps (Gallery, Video, System, Launcher)
 
-Besides the keyboard, this repo can patch three stock apps. Each one is
+Besides the keyboard, this repo can patch four stock apps. Each one is
 optional and installs separately, with its own deploy and rollback endpoint.
 They use the same method as the keyboard: the patched package is swapped in
 without root and without touching `/system`.
@@ -10,6 +10,7 @@ without root and without touching `/system`.
 | Gallery | Opens and lists photos faster | `/gN` | `/hN` | `gdeploy`, `grecover`, `gperf` |
 | Video | Opens faster, and fixes the list stopping at 10 videos | `/vN` | `/wN` | `vdeploy`, `vrecover`, `vperf` |
 | System (browser) | Top Sites grow by rows of 3, and the KaiStore apps row is removed | `/sN` | `/tN` | `sdeploy`, `srecover` |
+| Launcher (home screen) | The quick dial key runs an action you pick for 1, 2, 3 presses and a long press | `/pN` | `/qN` | `ldeploy`, `lrecover`, `helpkey` |
 
 `N` is any number you haven't used before (`/g1`, `/g2`, …), as with the
 keyboard's `/dN`.
@@ -51,6 +52,31 @@ phone, check that its `/system/b2g/webapps/system/application.zip` has the
 same SHA-256 as `vendor/stock/system/SHA256SUMS.txt`. A different hash means
 different firmware: pull and rebuild from that phone.
 
+## Launcher (quick dial key)
+
+The key on the side of the phone can run an action for each of 1 press,
+2 presses, 3 presses and a long press (hold 3 s): open an app, toggle the
+flashlight, do nothing, or keep the stock behavior. Pick them on
+`config.html` under **Quick dial key**. They are saved in the phone's system
+settings (`helpkey.action.*`) and apply on the next press, with no reboot.
+
+- 1 press only works with the lid open, and runs 0.6 s after the press (the
+  System app waits for a possible 2nd press).
+- If SOS is turned on, 2 presses and long press still start SOS.
+- The app list on the config page comes from the home screen, which writes it
+  to the setting `helpkey.apps` when it starts and when apps change.
+- Log lines: `adb logcat | grep helpkey`.
+
+How it works and how it was tested: HELPKEY.md. The dialer debounce
+(DIALER.md, not built yet) patches the same Launcher package, so it will go
+into this same build.
+
+**Be careful with this one too.** The Launcher is the home screen. If a
+patched one doesn't start, it can be hard to get to the browser to run the
+rollback (`/qN`). Compare the phone's
+`/system/b2g/webapps/launcher/application.zip` SHA-256 with
+`vendor/stock/launcher/SHA256SUMS.txt` before deploying.
+
 ## Building
 
 The stock packages are KaiOS's code, so they aren't in the repo. Pull them
@@ -59,8 +85,10 @@ from the phone once (`vendor/stock/` is gitignored):
 ```sh
 export ADB_VENDOR_KEYS=~/.config/kaios/adbkey
 make pull-stock                              # gallery, video, shared, system
+tools/pull_stock.sh launcher                 # the Launcher
 make media                                   # Gallery and Video
 python3 tools/build_media_apps.py system     # System, only when named
+make launcher                                # Launcher, only when named
 ```
 
 Every edit is an exact text match that must match once, so a different stock
@@ -72,10 +100,10 @@ Same steps as the keyboard (SETUP.md):
 
 1. `python3 tools/serve.py` on the Mac, and `tools/reverse-all.sh`.
 2. On the phone, load JScalated on the System page.
-3. `javascript:import('http://127.0.0.1:8088/g1')` (or `/v1`, `/s1`, …).
+3. `javascript:import('http://127.0.0.1:8088/g1')` (or `/v1`, `/s1`, `/p1`, …).
 4. Reboot. The new code runs only after a reboot.
 
-To roll back, do the same with the rollback endpoint (`/h1`, `/w1`, `/t1`),
+To roll back, do the same with the rollback endpoint (`/h1`, `/w1`, `/t1`, `/q1`),
 then reboot.
 
 Check that a deploy landed with `adb logcat -d | grep gdeploy` (or `vdeploy`,

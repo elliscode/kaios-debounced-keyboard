@@ -1,4 +1,22 @@
-# Quick dial key remap (plan, not built yet)
+# Quick dial key remap
+
+Status (2026-12-06): built (`make launcher`, `media/helpkey.js`,
+`app/js/helpkey_config.js`, `tools/test_helpkey.mjs`). Tested on a spare
+2780 (same Launcher SHA-256): all four gestures ran their actions, and a
+config page Save applied without a reboot. The sections below are the plan it was built from; differences:
+
+- Logging uses `console.log`, not `dump()`: `dump()` output from the System
+  app and the Launcher doesn't reach logcat on this phone.
+- Repeating a pattern does notify again. Checked on the phone for 3 presses:
+  two triple presses in a row showed the "Quick Dial Disabled" dialog twice,
+  although the System app wrote the same value both times. So the setting is
+  never cleared after a press.
+- The config page reads the stored values back after saving, so a write that
+  silently does nothing shows as an error there.
+- Stored values are checked: anything but `default`, `none`, `flashlight` or
+  `app:` followed by an `http(s)://` or `app://` URL counts as `default`.
+- If the app list is empty, each dropdown has "Other app (enter manifest URL)".
+
 
 The key on the side of the 2780 (the "quick dial" key) does nothing useful
 on this phone. Three presses show "Quick Dial Disabled", and every other
