@@ -246,6 +246,22 @@ APPS = {
              "#recommended {\n  display: none !important;\n}\n\n"
              "#tile-grid {\n  overflow-y: auto;\n  min-height: 0;\n  border-bottom: none;\n}\n\n"
              "@media (prefers-text-size: large) {"),
+            # --- Outside (lid) screen: show the wallpaper ---
+            # The outside page asks for the wallpaper ("getwallpaper") and the
+            # System app answers with "initwallpaper", but stock never listened
+            # for the answer, so the background was always black. Listen for
+            # it, and ask again each time the outside screen turns on (picks up
+            # a changed wallpaper).
+            ("remote/dist/app.bundle.js",
+             '{key:"componentDidMount",value:function(){var e;"BroadcastChannel"in window&&((e=new BroadcastChannel("ExternalScreen")).postMessage({type:"getwallpaper"}),e.close())}}',
+             '{key:"componentDidMount",value:function(){var e=function(){var t;"BroadcastChannel"in window&&((t=new BroadcastChannel("ExternalScreen")).postMessage({type:"getwallpaper"}),t.close())};'
+             'window.addEventListener("initwallpaper",this),window.addEventListener("screenchange",e),e()}}'),
+            # --- Volume keys do nothing while the lid is closed (pocket presses
+            # turned the ringer down). Calls are exempt. lidOpened is true when
+            # the phone has no flip manager, so this can only block on a flip.
+            ("js/sound_manager.js",
+             'l.prototype.handleVolumeKey=function(e){',
+             'l.prototype.handleVolumeKey=function(e){if("undefined"!=typeof ScreenManager&&!ScreenManager.lidOpened&&!this.isOnCall())return void console.log("[volguard] volume key ignored: lid closed");'),
         ],
     },
     # The Launcher (home screen + dialer). CAREFUL: if it doesn't start, it is

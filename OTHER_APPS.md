@@ -9,7 +9,7 @@ without root and without touching `/system`.
 | --- | --- | --- | --- | --- |
 | Gallery | Opens and lists photos faster | `/gN` | `/hN` | `gdeploy`, `grecover`, `gperf` |
 | Video | Opens faster, and fixes the list stopping at 10 videos | `/vN` | `/wN` | `vdeploy`, `vrecover`, `vperf` |
-| System (browser) | Top Sites grow by rows of 3, and the KaiStore apps row is removed | `/sN` | `/tN` | `sdeploy`, `srecover` |
+| System | Browser: Top Sites grow by rows of 3, no KaiStore apps row. Outside screen shows the wallpaper. Volume keys do nothing with the lid closed | `/sN` | `/tN` | `sdeploy`, `srecover` |
 | Launcher (home screen) | The quick dial key runs an action you pick for 1, 2, 3 presses and a long press | `/pN` | `/qN` | `ldeploy`, `lrecover`, `helpkey` |
 
 `N` is any number you haven't used before (`/g1`, `/g2`, …), as with the
@@ -44,6 +44,24 @@ The browser is part of the System app.
 - **Top Sites** grow by rows of 3 instead of a fixed 6 slots. When every slot
   is taken, the "Select a spot" picker offers a new row. Up/Down move a row.
 - **The KaiStore apps row** is removed from the browser home page.
+
+It also patches two things outside the browser:
+
+- **Outside (lid) screen wallpaper.** The outside screen asks the System app
+  for the wallpaper and gets it, but the stock page never listened for the
+  answer, so it was always black. It now shows the wallpaper and asks again
+  each time it turns on, so a new wallpaper shows up there too.
+- **Volume keys with the lid closed** do nothing, so presses in a pocket can't
+  turn the ringer down. Calls are exempt. (It logs `[volguard] …`, but the
+  System app's main page runs in the parent process, whose `console.log`
+  doesn't reach logcat, so test it by pressing the keys.)
+
+A selfie mode for the outside screen (camera preview with the lid closed) is
+planned but not built: SELFIE.md.
+
+Notification text on the outside screen needs no patch: Settings →
+Notifications → **Show on lock screen** = Yes (setting
+`lockscreen.notifications-preview.enabled`).
 
 **Be careful with this one.** If a patched System app doesn't start, the
 rollback (`/tN`) can't run, because it runs on the System page. The only way

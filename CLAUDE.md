@@ -47,7 +47,10 @@ Settings and prediction rules: README.md.
   `/tN` rollback). It contains the browser: Top Sites grow by rows of 3
   (`js/browser_pin_sites_store.js` + the "Select a spot" picker in
   `dist/app.bundle.js`), and the KaiStore apps row is removed
-  (`browser/js/browser_home.js`). If a patched System app doesn't start,
+  (`browser/js/browser_home.js`). It also fixes the outside screen wallpaper
+  (`remote/dist/app.bundle.js`, the page `index_remote.html`) and ignores
+  volume keys while the lid is closed (`js/sound_manager.js`,
+  `handleVolumeKey`). If a patched System app doesn't start,
   `/tN` can't run (it needs the System page): the way back is a factory
   reset. Test on a spare phone, and before deploying compare that phone's
   `/system/b2g/webapps/system/application.zip` SHA-256 with
@@ -67,7 +70,9 @@ Settings and prediction rules: README.md.
   for `/qN` is hard. Compare the phone's launcher zip SHA-256 with
   `vendor/stock/launcher/SHA256SUMS.txt` first.
 - **`dump()` from the System app and the Launcher doesn't reach logcat.** Use
-  `console.log` (shows as `I/Gecko ... console.log:`). The side key doesn't
+  `console.log` (shows as `I/Gecko ... console.log:`). Exception: the System
+  app's main page runs in the parent process (`b2g`), and its `console.log`
+  doesn't reach logcat either. Pages like `proxy.html` (deploys) do. The side key doesn't
   show in the `IME SendKey` lines either.
 - Config page ↔ Launcher go through system settings (`helpkey.action.*`,
   `helpkey.apps`), because the Launcher can't read the keyboard's
@@ -93,7 +98,8 @@ Export the key first: `export ADB_VENDOR_KEYS=~/.config/kaios/adbkey`.
 - **What code is the phone actually serving?** api-daemon listens on the
   phone's port 80. `adb forward tcp:18080 tcp:80`, then
   `curl -H "Host: keyboard.localhost" http://127.0.0.1:18080/js/config.js`.
-  The response is **compressed** (`gunzip -c`). `adb forward --remove tcp:18080`
+  The response is **compressed**: some files gzip (`gunzip -c`), others raw
+  deflate (`node -e` with `zlib.inflateRawSync`). `adb forward --remove tcp:18080`
   afterwards. `/data/local/webapps/...` itself isn't readable over adb shell.
 - Useful log lines: `NetdEventListener: onDnsEvent … <host>` shows each DNS
   lookup by the phone (a rough marker that a request was made).

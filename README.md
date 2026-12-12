@@ -290,8 +290,9 @@ its own, with its own deploy endpoint:
 
 - **Gallery** (`/gN`): opens and lists photos faster.
 - **Video** (`/vN`): opens faster, and the list no longer stops at 10 videos.
-- **System / browser** (`/sN`): Top Sites grow by rows of 3, and the KaiStore
-  apps row is removed. Test this one on a spare phone first.
+- **System** (`/sN`): Top Sites grow by rows of 3, the KaiStore apps row is
+  removed, the outside screen shows the wallpaper, and the volume keys do
+  nothing while the lid is closed. Test this one on a spare phone first.
 - **Launcher / home screen** (`/pN`): the quick dial key on the side runs an
   action you pick for 1, 2, 3 presses and a long press (open an app,
   flashlight, nothing). Set on `config.html` under **Quick dial key**.
