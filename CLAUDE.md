@@ -22,8 +22,13 @@ Settings and prediction rules: README.md.
   `[kbdeploy]` line appears. Run `tools/reverse-all.sh` again first.
 - `DEPLOY OK` only means the zip is on disk. The new code runs **after a
   reboot**. Until then `keyboard.localhost` keeps serving the old files.
-- Prefer putting new behavior in JS files, not `index.html` (the phone can keep
-  a stale cached `index.html`).
+- **The keyboard can run stale cached files after a deploy + reboot**, JS
+  included, not just `index.html`. The keyboard app loads from Gecko's HTTP
+  cache without revalidating (api-daemon sends an ETag but no Cache-Control).
+  The api-daemon log (`actix_web` lines in logcat) shows which files it
+  actually requested. Fix: on `config.html`, **Refresh keyboard files**
+  (re-downloads every file in `files.json` with `cache: "reload"`), then
+  reboot again. Stamp a debug log line with a build tag to tell which build runs.
 
 ## Gallery / Video (stock apps, patched)
 

@@ -40,6 +40,9 @@
 //   - if the page doesn't list the predict scripts (old cached index.html),
 //     they are loaded from here. predict_rules.js patches T9Mode.prototype,
 //     which works even after the T9Mode instance exists.
+//   - the same for voice_typing.js (Call key). It listens on window in the
+//     capture phase and finds the Keypad on the next focus change, so loading
+//     late is fine.
 // One console line per boot says which case happened.
 (function () {
   "use strict";
@@ -62,6 +65,17 @@
         (document.head || document.documentElement).appendChild(s);
       });
     }
+    if (!document.querySelector('script[src*="voice_typing.js"]') && !window.VoiceTyping) {
+      var vs = document.createElement("script");
+      vs.src = "js/voice_typing.js";
+      vs.async = false;
+      (document.head || document.documentElement).appendChild(vs);
+    }
+    // Temporary (voice typing bring-up): every non-digit keydown that reaches this page.
+    window.addEventListener("keydown", function (ev) {
+      if (/^[0-9]$/.test(ev.key)) return;
+      try { console.log("[debounce] window keydown " + ev.key + " vt4 voice=" + !!window.VoiceTyping); } catch (e) {}
+    }, true);
     console.log("[debounce] boot: marker on; index.html " +
       (listed ? "is current" : "is a stale cached copy, loading predict scripts from debounce.js"));
   } catch (e) {}
@@ -138,7 +152,7 @@
   var orig = Keypad.prototype.handleKeyEvent;
   var lastKeypad = null;   // for paint(): the marker colour follows the mode
 
-  function log(msg) { if (opts().debug) { try { console.log("[debounce] " + msg); } catch (e) {} } }
+  function log(msg) { if (opts().debug) { try { console.log("[debounce] " + msg + " vt4"); } catch (e) {} } }
 
   Keypad.prototype.handleKeyEvent = function (ev) {
     var keypad = this;
@@ -163,6 +177,13 @@
 
     // Not a debounced key, or filter off: behave exactly like stock.
     if (!O.enabled || !(DEBOUNCE_KEYS[key] || DROP_ONLY_KEYS[key])) {
+      if (type === "keydown") {
+        // Temporary (voice typing bring-up): which build is live, and is voice_typing.js loaded?
+        log("pass keydown " + key + " build=vt4 voice=" + !!window.VoiceTyping +
+          " voiceKeys=" + !!Keypad.__voiceInstalled +
+          " listed=" + !!document.querySelector('script[src*="voice_typing.js"]') +
+          " errors=" + JSON.stringify(window.__voiceLoadErrors || null));
+      }
       return orig.call(keypad, ev);
     }
 

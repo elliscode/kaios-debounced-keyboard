@@ -194,6 +194,9 @@ Only needed if you edit files under `app/`.
    ```
    (`/d3`, `/d4`, … next time). Check the log for `DEPLOY OK`.
 5. Reboot, then re-run `reverse-all.sh`.
+6. Open `http://keyboard.localhost/config.html` → **Refresh keyboard files**,
+   then reboot once more. The keyboard otherwise can keep running the old
+   files from the phone's cache.
 
 Settings and prediction rules saved on the phone survive a redeploy.
 

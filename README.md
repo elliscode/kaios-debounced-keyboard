@@ -283,6 +283,27 @@ Saved rules apply within about 1 s, with no reboot. The **Test a rule** box
 shows what a rule does to a sample list without typing. Run the unit tests with
 `node tools/test_predict.mjs`.
 
+## Voice typing (Call key)
+
+Press **Call** in any text field. The keyboard records up to 60 s
+(a countdown shows the last 10 s), sends it to the keyboard server, which has
+Gemini transcribe it word for word, and types the text where the cursor is
+(with a space before it if needed). **Call** or **Select** stops recording,
+**Back** cancels, and recording stops by itself at 60 s.
+
+It needs a login once every 4 months: config page → **Voice typing** → phone
+number → **Text me a code** → enter the code → **Log in**. Without a valid
+login, Call shows a popup that says to log in on the settings page.
+
+- Code: `app/js/voice_typing.js` (keys, recording, upload, insert) and
+  `app/js/voice_config.js` (login on `config.html`). Token in localStorage
+  `keyboard.voice.v1`. Tests: `node tools/test_voice.mjs`.
+- Server side: `/voice/*` routes in `../kaios-debounced-keyboard-server`
+  (see its README).
+- The mic needs the `audio-capture` permission, added to the keyboard's
+  manifest. The phone may keep the permissions from the stock install, so if
+  the popup says the microphone can't be used, that is the reason.
+
 ## Other apps
 
 The repo also patches four stock apps. Each one is optional and installs on

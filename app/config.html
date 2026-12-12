@@ -9,6 +9,9 @@
   <script defer src="js/predict_config.js"></script>
   <script defer src="js/keypad_emoji.js"></script>
   <script defer src="js/config.js"></script>
+  <script defer src="js/voice_typing.js"></script>
+  <script defer src="js/voice_config.js"></script>
+  <script defer src="js/cache_refresh.js"></script>
   <!-- Quick dial key: system settings, via the same shared scripts as index.html -->
   <script defer src="http://shared.localhost/js/utils/common/lazy_loader.js"></script>
   <script defer src="http://shared.localhost/js/session/task_scheduler.js"></script>
@@ -48,6 +51,14 @@
   </style>
 </head>
 <body>
+  <h1>Keyboard files</h1>
+  <p class="hint">After a deploy, the keyboard can keep running old files from the
+    phone's cache. This downloads every file again; then reboot.</p>
+  <div class="buttons">
+    <button id="cr-refresh" type="button">Refresh keyboard files</button>
+  </div>
+  <div id="cr-status" class="status"></div>
+
   <h1>Keyboard debounce</h1>
   <p class="hint">Saved in the keyboard app's local storage. Applies within ~1 second and survives reboot.</p>
 
@@ -84,6 +95,29 @@
     <button id="profile-1s" type="button">1 s cooldown</button>
   </div>
   <div id="status" class="status">Loading…</div>
+
+  <h2>Voice typing</h2>
+  <p class="hint">Press Call in any text field to record up to 60 s; the text is typed
+    where the cursor is. Call or Select stops, Back cancels. Needs a login (a code by
+    text message); it lasts 4 months.</p>
+  <div id="vt-state" class="status">Loading…</div>
+  <div class="stack">
+    <label for="vt-phone">Phone number (10 digits)</label>
+    <input id="vt-phone" type="tel" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+  </div>
+  <div class="buttons">
+    <button id="vt-send" type="button">Text me a code</button>
+  </div>
+  <div class="stack">
+    <label for="vt-code">Code</label>
+    <input id="vt-code" type="tel" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+  </div>
+  <div class="buttons">
+    <button id="vt-login" type="button">Log in</button>
+    <button id="vt-check" type="button">Check</button>
+    <button id="vt-logout" type="button">Log out</button>
+  </div>
+  <div id="vt-status" class="status"></div>
 
   <h2>Shortcuts</h2>
   <p class="hint">The 4th emoji page (star key, left soft key, right soft key x3).

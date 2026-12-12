@@ -52,6 +52,22 @@ print(f"predict defaults: {len(d['rules'])} rules from {src}")
 PY
 }
 
+# files.json: every file in the package, for the config page's "Refresh keyboard
+# files" button (it re-downloads each one with cache: "reload"; see NOTES.md).
+write_file_list() {
+  python3 -I - "$1" <<'LIST'
+import json, os, sys, time
+root = sys.argv[1]
+files = sorted(
+    os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/")
+    for d, _, fs in os.walk(root) for f in fs
+)
+json.dump({"built": time.strftime("%Y-%m-%d %H:%M:%S"), "files": files + ["files.json"]},
+          open(os.path.join(root, "files.json"), "w"), separators=(",", ":"))
+print(f"files.json: {len(files) + 1} files")
+LIST
+}
+
 build_one() {
   local name="$1" src="$2" out="$ROOT/build/$3"
   local work="$ROOT/build/.work-$name"
@@ -62,6 +78,7 @@ build_one() {
   find "$work" -name '.DS_Store' -delete
   inject_origin "$work/manifest.webmanifest"
   inject_predict_defaults "$work/js/predict_core.js"
+  write_file_list "$work"
   if command -v node >/dev/null; then node --check "$work/js/predict_core.js"; fi
 
   ( cd "$work" && zip -r -X -q "$out/application.plain.zip" . )

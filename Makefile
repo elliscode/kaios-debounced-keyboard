@@ -22,5 +22,6 @@ test:
 	node tools/test_emoji.mjs
 	node tools/test_debounce_keys.mjs
 	node tools/test_helpkey.mjs
+	node tools/test_voice.mjs
 
 .PHONY: build serve test pull-stock media launcher
