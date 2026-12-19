@@ -9,8 +9,8 @@ without root and without touching `/system`.
 | --- | --- | --- | --- | --- |
 | Gallery | Opens and lists photos faster | `/gN` | `/hN` | `gdeploy`, `grecover`, `gperf` |
 | Video | Opens faster, and fixes the list stopping at 10 videos | `/vN` | `/wN` | `vdeploy`, `vrecover`, `vperf` |
-| System | Browser: Top Sites grow by rows of 3, no KaiStore apps row. Outside screen shows the wallpaper. Volume keys do nothing with the lid closed | `/sN` | `/tN` | `sdeploy`, `srecover` |
-| Launcher (home screen) | The quick dial key runs an action you pick for 1, 2, 3 presses and a long press | `/pN` | `/qN` | `ldeploy`, `lrecover`, `helpkey` |
+| System | Browser: Top Sites grow by rows of 3, no KaiStore apps row. Outside screen shows the wallpaper. Volume keys do nothing with the lid closed. Quick settings can move to another home screen arrow | `/sN` | `/tN` | `sdeploy`, `srecover` |
+| Launcher (home screen) | The quick dial key runs an action you pick for 1, 2, 3 presses and a long press, and so do the home screen arrows | `/pN` | `/qN` | `ldeploy`, `lrecover`, `helpkey` |
 
 `N` is any number you haven't used before (`/g1`, `/g2`, …), as with the
 keyboard's `/dN`.
@@ -70,10 +70,10 @@ phone, check that its `/system/b2g/webapps/system/application.zip` has the
 same SHA-256 as `vendor/stock/system/SHA256SUMS.txt`. A different hash means
 different firmware: pull and rebuild from that phone.
 
-## Launcher (quick dial key)
+## Launcher (quick dial key, home screen arrows)
 
 The key on the side of the phone can run an action for each of 1 press,
-2 presses, 3 presses and a long press (hold 3 s): open an app, toggle the
+2 presses, 3 presses and a long press (hold 3 s): open an app or a web page, toggle the
 flashlight, do nothing, or keep the stock behavior. Pick them on
 `config.html` under **Quick dial key**. They are saved in the phone's system
 settings (`helpkey.action.*`) and apply on the next press, with no reboot.
@@ -83,6 +83,15 @@ settings (`helpkey.action.*`) and apply on the next press, with no reboot.
 - If SOS is turned on, 2 presses and long press still start SOS.
 - The app list on the config page comes from the home screen, which writes it
   to the setting `helpkey.apps` when it starts and when apps change.
+- The arrow keys on the home screen take the same actions, under **Home
+  screen keys** (`homekey.action.*`). Stock: Up is the flashlight, Down
+  quick settings, Left the side menu, Right Contacts. Arrows can also open the
+  side menu or quick settings. Quick settings belongs to the System app, so
+  moving it to another arrow, or off Down, also needs the System patch
+  (`/sN`).
+- **Side menu** on `config.html` picks the five apps in the home screen's side
+  menu. It's a stock setting, so it applies after a reboot and doesn't need
+  the patch, except for the list of installed apps to choose from.
 - Log lines: `adb logcat | grep helpkey`.
 
 How it works and how it was tested: HELPKEY.md. The dialer debounce

@@ -5,7 +5,8 @@ System, Launcher) and their deploy + rollback modules.
 Input:  vendor/stock/<app>/application.zip + manifest.webmanifest
         vendor/stock/shared/application.zip (for js/utils/media/mediadb.js)
         (from tools/pull_stock.sh; KaiOS's code, not committed)
-        media/perf_log.js (timing logger), media/helpkey.js (launcher)
+        media/perf_log.js (timing logger), media/helpkey.js (launcher),
+        media/homekey_system.js (system)
 Output: build/<app>/application.zip     patched + META-INF shim
         build/deploy_<app>.js           self-contained deploy (served as /gN, /vN)
         build/recover_<app>.js          rollback (served as /hN, /wN)
@@ -176,7 +177,14 @@ APPS = {
     "system": {
         "deploy_tag": "sdeploy",
         "recover_tag": "srecover",
+        "prepend": [
+            ("js/homescreen_handler.js", "media/homekey_system.js"),
+        ],
         "edits": [
+            # --- Home screen arrows: which one opens quick settings ---
+            ("js/homescreen_handler.js",
+             "switch(this.clearHoldkeyTimerHandle(),e.key){",
+             "switch(this.clearHoldkeyTimerHandle(),window.__homeKeySys?window.__homeKeySys(e.key):e.key){"),
             # --- Top Sites: grow by rows of 3 instead of a fixed 6 slots ---
             ("js/browser_pin_sites_store.js",
              "  const MAX_PINSITES_NUM = 6;\n",
@@ -281,7 +289,7 @@ APPS = {
     },
     # The Launcher (home screen + dialer). CAREFUL: if it doesn't start, it is
     # hard to reach the browser to run the rollback (/qN). Test on a spare
-    # phone. HELPKEY.md: quick dial key actions. DIALER.md (dialer debounce,
+    # phone. HELPKEY.md: quick dial key and arrow key actions. DIALER.md (dialer debounce,
     # not built yet) patches the same bundle and goes into this entry too.
     "launcher": {
         "deploy_tag": "ldeploy",
@@ -299,6 +307,10 @@ APPS = {
             ("dist/app.bundle.js",
              'SettingsObserver.observe("accessibilitymode.helpkey.pressed","",function(e){if(dump("ice help key pressed:"+e),',
              'SettingsObserver.observe("accessibilitymode.helpkey.pressed","",function(e){if(window.__helpKey&&window.__helpKey(e,!!(t._smOn&&t._sosCallOn)))return;if(dump("ice help key pressed:"+e),'),
+            # Arrow keys on the home screen: MainView.onKeyDown (e = event).
+            ("dist/app.bundle.js",
+             'if(!j.customEvtentKey(t,r,I.default)){switch(t){case"ArrowLeft":',
+             'if(!(window.__homeKey&&window.__homeKey(e,function(){g.default.query("Sidemenu.itemCount")>0&&g.default.request("openSheet","sidemenu")}))&&!j.customEvtentKey(t,r,I.default)){switch(t){case"ArrowLeft":'),
         ],
     },
 }
@@ -359,7 +371,7 @@ def build(app):
         src = open(target, encoding="utf-8").read()
         open(target, "w", encoding="utf-8").write(prepend_after_use_strict(src, perf))
 
-    # 2. Our scripts prepended to package files (launcher).
+    # 2. Our scripts prepended to package files (launcher, system).
     for rel, ours in cfg.get("prepend", []):
         code = open(os.path.join(ROOT, ours), encoding="utf-8").read()
         target = os.path.join(work, rel)

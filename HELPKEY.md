@@ -241,3 +241,54 @@ After deploying and rebooting (`adb logcat -d | grep -E "ldeploy|helpkey"`):
 - 1 press always waits 600 ms, because the System app waits for a possible
   2nd press. Changing that means patching the System app, which is out of
   scope (a broken System app means a factory reset).
+
+## Home screen arrows
+
+Built 2026-12-19 and tested on a spare 2780: an app and the flashlight on
+arrows work, a config page Save applied without a reboot, and the quick dial
+key still works. A web page on an arrow hasn't been tried. The arrow keys on
+the home screen take the same actions as the quick dial key, saved in
+`homekey.action.{up,down,left,right}`.
+
+- One more exact-match edit: the Launcher's `MainView.onKeyDown` calls
+  `window.__homeKey(event)` (also in `media/helpkey.js`) before its stock
+  code. `true` skips the stock code. That includes the press timers, so the
+  stock keyup action (Up = flashlight) doesn't run either.
+- Key repeat, and a second press of the same arrow within 250 ms (contact
+  bounce), do nothing.
+- `default`, a missing setting or an invalid value runs the stock action.
+- Two actions only the arrows have: `sidemenu` (the stock Left action, opens
+  only if the side menu has apps) and `quicksettings`.
+- Quick settings isn't part of the Launcher. The System app
+  (`js/homescreen_handler.js`) opens it on ArrowDown whenever the home screen
+  is showing, even though the stock Launcher calls `preventDefault()` on that
+  key. So the System app is patched too (`media/homekey_system.js`): an arrow
+  set to `quicksettings` counts as ArrowDown there, and ArrowDown set to
+  anything else but `default` is ignored. Without the System patch, Down
+  should still open quick settings on top of its new action. The System part,
+  `sidemenu` and `quicksettings` were tested on a spare 2780 (2026-12-19) and
+  work: a remapped Down no longer opens quick settings.
+- The Launcher's own ArrowDown code opens the `kaios-cards` app, which isn't
+  installed on the 2780.
+- The stock Launcher has its own remap settings,
+  `home.customization.keypress` and `home.customization.longpress` (lists of
+  `{key, type, url}`). Not used here: they only open installed apps, are read
+  only when the Launcher starts, and a value that isn't a list throws in the
+  key handler, so the home screen keys stop working.
+
+## Side menu apps
+
+Built 2026-12-19 and tested on a spare 2780: five custom apps show up after a
+reboot. Config page only, no patch.
+
+- The stock Launcher reads `home.customization.sidemenu` (a list of
+  `{name, manifestUrl}`) once, when it starts. Changes need a reboot. Unset
+  means its own list: Contacts, Maps, Search, YouTube, Settings.
+- An app that isn't installed is replaced by the entry at the same position in
+  a second built-in list (KaiStore, Browser, Search, KaiNews, KaiWeather).
+- **Keep it at exactly 5.** `generateItems` reads
+  `secondCarouselApps[slot].manifestUrl` for every installed app, and that list
+  has 5 entries, so a 6th app throws and the side menu ends up empty. The icon
+  layout is also made for about 5.
+- Pinned web pages would work (their address is their `manifestUrl`), but the
+  config page doesn't offer them: `helpkey.apps` lists apps only.

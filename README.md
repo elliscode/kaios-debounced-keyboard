@@ -324,6 +324,8 @@ its own, with its own deploy endpoint:
   one on a spare phone first.
 - **Launcher / home screen** (`/pN`): the quick dial key on the side runs an
   action you pick for 1, 2, 3 presses and a long press (open an app,
-  flashlight, nothing). Set on `config.html` under **Quick dial key**.
+  web page, flashlight, nothing), and so do the arrow keys on the home screen.
+  Set on `config.html` under **Quick dial key** and **Home screen keys**.
+  **Side menu** there picks the five apps in the home screen's side menu.
 
 Details, building and rollback: OTHER_APPS.md.

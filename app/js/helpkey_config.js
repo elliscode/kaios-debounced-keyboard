@@ -1,10 +1,19 @@
 /**
- * helpkey_config.js: the "Quick dial key" section of config.html.
+ * helpkey_config.js: the "Quick dial key", "Home screen keys" and "Side menu"
+ * sections of config.html.
  *
- * Writes the system settings helpkey.action.{single,double,triple,long} that
- * the patched Launcher (media/helpkey.js) reads; changes apply on the next
- * press. Reads the app list the Launcher publishes in helpkey.apps.
- * Values: "default", "none", "flashlight", "app:<manifest URL>". See HELPKEY.md.
+ * Writes the system settings helpkey.action.{single,double,triple,long} and
+ * homekey.action.{up,down,left,right} that the patched Launcher
+ * (media/helpkey.js) reads; changes apply on the next press. Reads the app
+ * list the Launcher publishes in helpkey.apps.
+ * Values: "default", "none", "flashlight", "app:<manifest URL or web page>".
+ * Arrows only: "sidemenu", and "quicksettings" (run by the patched System app,
+ * media/homekey_system.js).
+ * See HELPKEY.md.
+ *
+ * Side menu: writes home.customization.sidemenu, a setting the stock Launcher
+ * reads when it starts (so a reboot is needed; no patch). It's a list of
+ * {name, manifestUrl}. Always exactly 5: the stock code throws on a 6th.
  *
  * Unlike the rest of the config page this uses the settings service (via
  * libSession + SettingsObserver, as the keyboard's index.html does), because
@@ -13,19 +22,8 @@
 (function () {
   "use strict";
 
-  var PATTERNS = ["single", "double", "triple", "long"];
   var OTHER = "__other__";
-  var statusEl = document.getElementById("hk-status");
-  var apps = [];
   var ready = false;
-
-  function setStatus(text, isError) {
-    statusEl.textContent = text;
-    statusEl.className = "status" + (isError ? " error" : "");
-  }
-
-  function sel(p) { return document.getElementById("hk-" + p); }
-  function urlInput(p) { return document.getElementById("hk-" + p + "-url"); }
 
   function addOption(select, value, label) {
     var o = document.createElement("option");
@@ -35,40 +33,6 @@
   }
 
   function validUrl(u) { return /^(https?|app):\/\/\S+$/.test(u); }
-
-  // Fill one dropdown and select the stored value.
-  function fill(p, value) {
-    var s = sel(p);
-    while (s.firstChild) s.removeChild(s.firstChild);
-    addOption(s, "default", "Default (stock)");
-    addOption(s, "none", "No action");
-    addOption(s, "flashlight", "Flashlight on/off");
-    apps.forEach(function (a) { addOption(s, "app:" + a.manifestUrl, "Open " + a.name); });
-    var known = Array.prototype.some.call(s.options, function (o) { return o.value === value; });
-    if (!known && typeof value === "string" && value.indexOf("app:") === 0) {
-      addOption(s, value, "Open " + value.slice(4));
-    }
-    addOption(s, OTHER, "Other app (enter manifest URL)…");
-    s.value = Array.prototype.some.call(s.options, function (o) { return o.value === value; }) ? value : "default";
-    showUrl(p);
-  }
-
-  function showUrl(p) {
-    urlInput(p).parentNode.style.display = sel(p).value === OTHER ? "" : "none";
-  }
-
-  function readOne(p) {
-    var v = sel(p).value;
-    if (v !== OTHER) return v;
-    var u = urlInput(p).value.trim();
-    if (!validUrl(u)) throw new Error(labelOf(p) + ": enter a manifest URL like http://camera.localhost/manifest.webmanifest");
-    return "app:" + u;
-  }
-
-  function labelOf(p) {
-    var l = document.querySelector('label[for="hk-' + p + '"]');
-    return l ? l.textContent : p;
-  }
 
   function get(name) {
     return Promise.resolve(window.SettingsObserver.getValue(name));
@@ -84,60 +48,224 @@
     } catch (e) { return []; }
   }
 
-  function load() {
-    if (!ready) return Promise.resolve();
-    setStatus("Reading settings…");
-    return Promise.all([get("helpkey.apps")].concat(PATTERNS.map(function (p) {
-      return get("helpkey.action." + p);
-    }))).then(function (vals) {
-      apps = parseApps(vals[0]);
-      PATTERNS.forEach(function (p, i) { fill(p, vals[i + 1] || "default"); });
-      setStatus(apps.length
-        ? "Loaded. " + apps.length + " apps listed by the home screen."
-        : "Loaded. No app list yet: it appears after the patched home screen (Launcher) has started. " +
-          "You can still pick \"Other app\" and enter a manifest URL.");
-    }).catch(function (e) {
-      setStatus("Couldn't read settings: " + (e && (e.message || e)), true);
-    });
-  }
+  // One section: element ids "<id>-<key>", settings "<prefix><key>".
+  // extra: more [value, label] choices for this section.
+  function makeSection(id, prefix, PATTERNS, extra) {
+    var statusEl = document.getElementById(id + "-status");
+    var apps = [];
 
-  function save() {
-    if (!ready) { setStatus("The settings service isn't connected yet.", true); return; }
-    var list;
-    try {
-      list = PATTERNS.map(function (p) { return { name: "helpkey.action." + p, value: readOne(p) }; });
-    } catch (e) { setStatus("Not saved: " + e.message, true); return; }
-    setStatus("Saving…");
-    Promise.resolve(window.SettingsObserver.setValue(list)).then(function () {
-      // Read back, so a write that silently did nothing shows up here.
-      return Promise.all(list.map(function (s) { return get(s.name); }));
-    }).then(function (back) {
-      var bad = list.filter(function (s, i) { return back[i] !== s.value; });
-      if (bad.length) {
-        setStatus("Saved, but reading back gave a different value for " +
-          bad.map(function (s) { return s.name; }).join(", "), true);
-        return;
+    function setStatus(text, isError) {
+      statusEl.textContent = text;
+      statusEl.className = "status" + (isError ? " error" : "");
+    }
+
+    function sel(p) { return document.getElementById(id + "-" + p); }
+    function urlInput(p) { return document.getElementById(id + "-" + p + "-url"); }
+
+    // Fill one dropdown and select the stored value.
+    function fill(p, value) {
+      var s = sel(p);
+      while (s.firstChild) s.removeChild(s.firstChild);
+      addOption(s, "default", "Default (stock)");
+      addOption(s, "none", "No action");
+      addOption(s, "flashlight", "Flashlight on/off");
+      extra.forEach(function (x) { addOption(s, x[0], x[1]); });
+      apps.forEach(function (a) { addOption(s, "app:" + a.manifestUrl, "Open " + a.name); });
+      var known = Array.prototype.some.call(s.options, function (o) { return o.value === value; });
+      if (!known && typeof value === "string" && value.indexOf("app:") === 0) {
+        addOption(s, value, "Open " + value.slice(4));
       }
-      PATTERNS.forEach(function (p, i) { fill(p, list[i].value); });
-      setStatus("Saved. Applies on the next press (with the patched home screen installed).");
-    }).catch(function (e) {
-      setStatus("Save failed: " + (e && (e.message || e)), true);
-    });
-  }
+      addOption(s, OTHER, "Other app or web page (enter address)…");
+      s.value = Array.prototype.some.call(s.options, function (o) { return o.value === value; }) ? value : "default";
+      showUrl(p);
+    }
 
-  function allDefault() {
-    PATTERNS.forEach(function (p) { sel(p).value = "default"; showUrl(p); });
-    setStatus("All set to Default. Press Save to apply.");
-  }
+    function showUrl(p) {
+      urlInput(p).parentNode.style.display = sel(p).value === OTHER ? "" : "none";
+    }
 
-  function start() {
+    function readOne(p) {
+      var v = sel(p).value;
+      if (v !== OTHER) return v;
+      var u = urlInput(p).value.trim();
+      if (!validUrl(u)) throw new Error(labelOf(p) + ": enter a full address, like https://example.com or http://camera.localhost/manifest.webmanifest");
+      return "app:" + u;
+    }
+
+    function labelOf(p) {
+      var l = document.querySelector('label[for="' + id + '-' + p + '"]');
+      return l ? l.textContent : p;
+    }
+
+    function load() {
+      if (!ready) return Promise.resolve();
+      setStatus("Reading settings…");
+      return Promise.all([get("helpkey.apps")].concat(PATTERNS.map(function (p) {
+        return get(prefix + p);
+      }))).then(function (vals) {
+        apps = parseApps(vals[0]);
+        PATTERNS.forEach(function (p, i) { fill(p, vals[i + 1] || "default"); });
+        setStatus(apps.length
+          ? "Loaded. " + apps.length + " apps listed by the home screen."
+          : "Loaded. No app list yet: it appears after the patched home screen (Launcher) has started. " +
+            "You can still pick \"Other app or web page\" and enter an address.");
+      }).catch(function (e) {
+        setStatus("Couldn't read settings: " + (e && (e.message || e)), true);
+      });
+    }
+
+    function save() {
+      if (!ready) { setStatus("The settings service isn't connected yet.", true); return; }
+      var list;
+      try {
+        list = PATTERNS.map(function (p) { return { name: prefix + p, value: readOne(p) }; });
+      } catch (e) { setStatus("Not saved: " + e.message, true); return; }
+      setStatus("Saving…");
+      Promise.resolve(window.SettingsObserver.setValue(list)).then(function () {
+        // Read back, so a write that silently did nothing shows up here.
+        return Promise.all(list.map(function (s) { return get(s.name); }));
+      }).then(function (back) {
+        var bad = list.filter(function (s, i) { return back[i] !== s.value; });
+        if (bad.length) {
+          setStatus("Saved, but reading back gave a different value for " +
+            bad.map(function (s) { return s.name; }).join(", "), true);
+          return;
+        }
+        PATTERNS.forEach(function (p, i) { fill(p, list[i].value); });
+        setStatus("Saved. Applies on the next press (with the patched home screen installed).");
+      }).catch(function (e) {
+        setStatus("Save failed: " + (e && (e.message || e)), true);
+      });
+    }
+
+    function allDefault() {
+      PATTERNS.forEach(function (p) { sel(p).value = "default"; showUrl(p); });
+      setStatus("All set to Default. Press Save to apply.");
+    }
+
     PATTERNS.forEach(function (p) {
       fill(p, "default");
       sel(p).addEventListener("change", function () { showUrl(p); });
     });
-    document.getElementById("hk-save").addEventListener("click", save);
-    document.getElementById("hk-reload").addEventListener("click", load);
-    document.getElementById("hk-defaults").addEventListener("click", allDefault);
+    document.getElementById(id + "-save").addEventListener("click", save);
+    document.getElementById(id + "-reload").addEventListener("click", load);
+    document.getElementById(id + "-defaults").addEventListener("click", allDefault);
+
+    return { load: load, setStatus: setStatus };
+  }
+
+  // ------------------------------------------------ side menu (5 apps)
+  var SIDE_SETTING = "home.customization.sidemenu";
+  // The stock list (firstCarouselApps in the Launcher), in order.
+  var SIDE_STOCK = [
+    { name: "Contacts", manifestUrl: "http://contact.localhost/manifest.webmanifest" },
+    { name: "Maps", manifestUrl: "http://cached.localhost/maps/manifest.webmanifest" },
+    { name: "Search", manifestUrl: "http://googlesearch.localhost/manifest.webmanifest" },
+    { name: "YouTube", manifestUrl: "http://youtube.localhost/manifest.webmanifest" },
+    { name: "Settings", manifestUrl: "http://settings.localhost/manifest.webmanifest" }
+  ];
+  // A built-in Launcher item, so it isn't in helpkey.apps.
+  var BROWSER = { name: "Browser", manifestUrl: "http://search.localhost/manifest.webmanifest" };
+
+  function makeSideMenu() {
+    var statusEl = document.getElementById("sm-status");
+    var choices = [];
+
+    function setStatus(text, isError) {
+      statusEl.textContent = text;
+      statusEl.className = "status" + (isError ? " error" : "");
+    }
+
+    function sel(i) { return document.getElementById("sm-" + (i + 1)); }
+
+    // list: 5 {name, manifestUrl}. Anything not among the apps is added, so
+    // every slot can show its value.
+    function fill(apps, list) {
+      choices = apps.slice();
+      SIDE_STOCK.concat([BROWSER], list).forEach(function (a) {
+        if (!choices.some(function (c) { return c.manifestUrl === a.manifestUrl; })) choices.push(a);
+      });
+      choices.sort(function (x, y) { return x.name.toLowerCase() < y.name.toLowerCase() ? -1 : 1; });
+      SIDE_STOCK.forEach(function (_, i) {
+        var s = sel(i);
+        while (s.firstChild) s.removeChild(s.firstChild);
+        choices.forEach(function (c) { addOption(s, c.manifestUrl, c.name); });
+        s.value = list[i].manifestUrl;
+      });
+    }
+
+    function isStored(v) {
+      return Array.isArray(v) && v.length === SIDE_STOCK.length && v.every(function (a) {
+        return a && typeof a.manifestUrl === "string" && validUrl(a.manifestUrl);
+      });
+    }
+
+    function load() {
+      if (!ready) return Promise.resolve();
+      setStatus("Reading settings…");
+      return Promise.all([get("helpkey.apps"), get(SIDE_SETTING)]).then(function (vals) {
+        var apps = parseApps(vals[0]);
+        var custom = isStored(vals[1]);
+        fill(apps, custom ? vals[1].map(function (a) {
+          return { name: String(a.name || a.manifestUrl), manifestUrl: a.manifestUrl };
+        }) : SIDE_STOCK);
+        setStatus((custom ? "Loaded your list." : "Loaded. The phone is using its stock list.") +
+          (apps.length ? "" : " No app list yet: it appears after the patched home screen (Launcher) has started."));
+      }).catch(function (e) {
+        setStatus("Couldn't read settings: " + (e && (e.message || e)), true);
+      });
+    }
+
+    function save() {
+      if (!ready) { setStatus("The settings service isn't connected yet.", true); return; }
+      var list = [];
+      for (var i = 0; i < SIDE_STOCK.length; i++) {
+        var url = sel(i).value;
+        var app = choices.filter(function (c) { return c.manifestUrl === url; })[0];
+        if (!app) { setStatus("Not saved: pick an app for slot " + (i + 1) + ".", true); return; }
+        if (list.some(function (a) { return a.manifestUrl === url; })) {
+          setStatus("Not saved: " + app.name + " is in more than one slot.", true);
+          return;
+        }
+        list.push({ name: app.name, manifestUrl: app.manifestUrl });
+      }
+      setStatus("Saving…");
+      Promise.resolve(window.SettingsObserver.setValue([{ name: SIDE_SETTING, value: list }])).then(function () {
+        return get(SIDE_SETTING);
+      }).then(function (back) {
+        var same = isStored(back) && back.every(function (a, n) { return a.manifestUrl === list[n].manifestUrl; });
+        if (same) setStatus("Saved. Reboot the phone to see it.");
+        else setStatus("Saved, but reading it back gave a different value.", true);
+      }).catch(function (e) {
+        setStatus("Save failed: " + (e && (e.message || e)), true);
+      });
+    }
+
+    function stock() {
+      SIDE_STOCK.forEach(function (a, i) { sel(i).value = a.manifestUrl; });
+      setStatus("Set to the stock list. Press Save to apply.");
+    }
+
+    fill([], SIDE_STOCK);
+    document.getElementById("sm-save").addEventListener("click", save);
+    document.getElementById("sm-reload").addEventListener("click", load);
+    document.getElementById("sm-defaults").addEventListener("click", stock);
+
+    return { load: load, setStatus: setStatus };
+  }
+
+  function start() {
+    var sections = [
+      makeSection("hk", "helpkey.action.", ["single", "double", "triple", "long"], []),
+      makeSection("ak", "homekey.action.", ["up", "down", "left", "right"], [
+        ["quicksettings", "Open quick settings"],
+        ["sidemenu", "Open side menu"]
+      ]),
+      makeSideMenu()
+    ];
+    function setStatus(text, isError) {
+      sections.forEach(function (s) { s.setStatus(text, isError); });
+    }
 
     if (!window.libSession || !window.SettingsObserver) {
       setStatus("The shared settings scripts didn't load (libSession / SettingsObserver missing).", true);
@@ -154,7 +282,7 @@
       window.SettingsObserver.init();
       ready = true;
       if (timedOut) setStatus("Connected late. Press Reload.");
-      else load();
+      else sections.forEach(function (s) { s.load(); });
     }).catch(function (e) {
       clearTimeout(timer);
       setStatus("Couldn't connect to the settings service: " + (e && (e.message || e)), true);

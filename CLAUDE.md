@@ -57,7 +57,9 @@ Settings and prediction rules: README.md.
   volume keys while the lid is closed (`js/sound_manager.js`,
   `handleVolumeKey`), and ignores the soft keys for 500 ms after Notices
   opens (`NotificationView` in `dist/app.bundle.js`: SoftLeft there is
-  "Clear"). If a patched System app doesn't start,
+  "Clear"). It decides which home screen arrow opens quick settings
+  (`media/homekey_system.js`, prepended to `js/homescreen_handler.js`; test:
+  `tools/test_helpkey.mjs`). If a patched System app doesn't start,
   `/tN` can't run (it needs the System page): the way back is a factory
   reset. Test on a spare phone, and before deploying compare that phone's
   `/system/b2g/webapps/system/application.zip` SHA-256 with
@@ -82,7 +84,7 @@ Settings and prediction rules: README.md.
   doesn't reach logcat either. Pages like `proxy.html` (deploys) do. The side key doesn't
   show in the `IME SendKey` lines either.
 - Config page ↔ Launcher go through system settings (`helpkey.action.*`,
-  `helpkey.apps`), because the Launcher can't read the keyboard's
+  `homekey.action.*` for the home screen arrows, `helpkey.apps`), because the Launcher can't read the keyboard's
   localStorage. `config.html` loads the shared `lib_session` /
   `settings_observer` scripts for this (`js/helpkey_config.js`).
 

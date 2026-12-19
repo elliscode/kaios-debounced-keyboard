@@ -12,7 +12,7 @@
   <script defer src="js/voice_typing.js"></script>
   <script defer src="js/voice_config.js"></script>
   <script defer src="js/cache_refresh.js"></script>
-  <!-- Quick dial key: system settings, via the same shared scripts as index.html -->
+  <!-- Quick dial key, home screen keys, side menu: system settings, via the same shared scripts as index.html -->
   <script defer src="http://shared.localhost/js/utils/common/lazy_loader.js"></script>
   <script defer src="http://shared.localhost/js/session/task_scheduler.js"></script>
   <script defer src="http://shared.localhost/js/session/lib_session.js"></script>
@@ -140,19 +140,19 @@
   <div class="stack">
     <label for="hk-single">1 press (lid open only; runs 0.6 s after the press)</label>
     <select id="hk-single"></select>
-    <div><label for="hk-single-url">Manifest URL</label>
+    <div><label for="hk-single-url">App manifest URL or web page</label>
       <input id="hk-single-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
     <label for="hk-double">2 presses</label>
     <select id="hk-double"></select>
-    <div><label for="hk-double-url">Manifest URL</label>
+    <div><label for="hk-double-url">App manifest URL or web page</label>
       <input id="hk-double-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
     <label for="hk-triple">3 presses (stock: "Quick Dial Disabled")</label>
     <select id="hk-triple"></select>
-    <div><label for="hk-triple-url">Manifest URL</label>
+    <div><label for="hk-triple-url">App manifest URL or web page</label>
       <input id="hk-triple-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
     <label for="hk-long">Long press (hold 3 s)</label>
     <select id="hk-long"></select>
-    <div><label for="hk-long-url">Manifest URL</label>
+    <div><label for="hk-long-url">App manifest URL or web page</label>
       <input id="hk-long-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
   </div>
   <p class="hint">If SOS is turned on, 2 presses and long press always start SOS.</p>
@@ -162,6 +162,58 @@
     <button id="hk-defaults" type="button">All default</button>
   </div>
   <div id="hk-status" class="status">Loading…</div>
+
+  <h2>Home screen keys</h2>
+  <p class="hint">What the arrow keys do on the home screen. Needs the patched home
+    screen (Launcher, <code>/pN</code>). "Open quick settings", and stopping Down from
+    opening it, also need the patched System app (<code>/sN</code>). Applies on the
+    next press.</p>
+  <div class="stack">
+    <label for="ak-up">Up (stock: flashlight on/off)</label>
+    <select id="ak-up"></select>
+    <div><label for="ak-up-url">App manifest URL or web page</label>
+      <input id="ak-up-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+    <label for="ak-down">Down (stock: quick settings)</label>
+    <select id="ak-down"></select>
+    <div><label for="ak-down-url">App manifest URL or web page</label>
+      <input id="ak-down-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+    <label for="ak-left">Left (stock: side menu)</label>
+    <select id="ak-left"></select>
+    <div><label for="ak-left-url">App manifest URL or web page</label>
+      <input id="ak-left-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+    <label for="ak-right">Right (stock: Contacts)</label>
+    <select id="ak-right"></select>
+    <div><label for="ak-right-url">App manifest URL or web page</label>
+      <input id="ak-right-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+  </div>
+  <div class="buttons">
+    <button id="ak-save" type="button">Save</button>
+    <button id="ak-reload" type="button">Reload</button>
+    <button id="ak-defaults" type="button">All default</button>
+  </div>
+  <div id="ak-status" class="status">Loading…</div>
+
+  <h2>Side menu</h2>
+  <p class="hint">The five apps in the home screen's side menu, top to bottom. Always
+    five, each one different. Applies after a reboot.</p>
+  <div class="stack">
+    <label for="sm-1">Slot 1</label>
+    <select id="sm-1"></select>
+    <label for="sm-2">Slot 2</label>
+    <select id="sm-2"></select>
+    <label for="sm-3">Slot 3</label>
+    <select id="sm-3"></select>
+    <label for="sm-4">Slot 4</label>
+    <select id="sm-4"></select>
+    <label for="sm-5">Slot 5</label>
+    <select id="sm-5"></select>
+  </div>
+  <div class="buttons">
+    <button id="sm-save" type="button">Save</button>
+    <button id="sm-reload" type="button">Reload</button>
+    <button id="sm-defaults" type="button">Stock list</button>
+  </div>
+  <div id="sm-status" class="status">Loading…</div>
 
   <h2>Prediction rules</h2>
   <p class="hint">Predictive (T9) mode only. Reorders TouchPal's word list for a digit

@@ -1,5 +1,5 @@
 // test_helpkey.mjs: tests media/helpkey.js (the Launcher's quick dial key
-// actions) with a stubbed SettingsObserver, window.open, flashlight and AppStore.
+// and home screen arrow actions) with a stubbed SettingsObserver, window.open, flashlight and AppStore.
 // Run: node tools/test_helpkey.mjs
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -16,6 +16,7 @@ function load(stored = {}, opts = {}) {
   const timers = [];
   const appStoreListeners = {};
   const window = {};
+  const clock = { now: 1000000 };
   const ctx = {
     window,
     console: { log: (m) => logs.push(String(m)) },
@@ -24,6 +25,7 @@ function load(stored = {}, opts = {}) {
     clearInterval: () => {},
     setTimeout: (fn) => { fn(); return 0; },
     clearTimeout: () => {},
+    Date: { now: () => clock.now },
     Promise, JSON, Object, String,
     SettingsObserver: {
       observe(name, def, cb, observeOnly) {
@@ -43,7 +45,7 @@ function load(stored = {}, opts = {}) {
   }
   vm.createContext(ctx);
   vm.runInContext(SRC, ctx);
-  return { window, observers, opened, logs, writes, flash, timers, appStoreListeners };
+  return { window, observers, opened, logs, writes, flash, timers, appStoreListeners, clock };
 }
 
 const URL_CAM = "http://camera.localhost/manifest.webmanifest";
@@ -153,6 +155,102 @@ await test("publishes launchable apps, skipping system roles, bookmarks and dupl
   apps.push({ type: "app", manifestUrl: "http://notes.localhost/manifest.webmanifest", displayName: "Notes" });
   t.appStoreListeners.change();
   assert.equal(t.writes.length, 2);
+});
+
+// ------------------------------------------------ home screen arrows
+let sideMenus = 0;
+const press = (t, key, extra = {}) => {
+  const e = { key, repeat: false, prevented: false, preventDefault() { this.prevented = true; }, ...extra };
+  return { handled: t.window.__homeKey(e, () => { sideMenus++; }), prevented: e.prevented };
+};
+
+await test("arrows: unset and invalid settings, and other keys, go to the stock code", () => {
+  const t = load({ "homekey.action.left": "app:javascript:alert(1)", "homekey.action.up": 42 });
+  for (const k of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "SoftLeft", "toString", undefined]) {
+    assert.deepEqual(press(t, k), { handled: false, prevented: false }, String(k));
+  }
+  assert.equal(t.window.__homeKey(undefined), false);
+});
+
+await test("arrows: app, web page, flashlight and none", async () => {
+  const t = load({
+    "homekey.action.up": "app:" + URL_CAM,
+    "homekey.action.down": "app:https://example.com/page?a=1",
+    "homekey.action.left": "none",
+    "homekey.action.right": "flashlight",
+  });
+  for (const k of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
+    assert.deepEqual(press(t, k), { handled: true, prevented: true });
+  }
+  assert.deepEqual(t.opened.map((o) => o[0]), [URL_CAM, "https://example.com/page?a=1"]);
+  await Promise.resolve(); await Promise.resolve();
+  assert.equal(t.flash.flashlightEnabled, true);
+});
+
+await test("arrows: key repeat and bounce are swallowed, a later press runs again", () => {
+  const t = load({ "homekey.action.up": "app:" + URL_CAM });
+  press(t, "ArrowUp");
+  assert.equal(press(t, "ArrowUp").handled, true);
+  assert.equal(press(t, "ArrowUp", { repeat: true }).handled, true);
+  assert.equal(t.opened.length, 1);
+  t.clock.now += 300;
+  press(t, "ArrowUp");
+  assert.equal(t.opened.length, 2);
+});
+
+await test("arrows: a throwing action is still handled; changes apply on the next press", () => {
+  const t = load({ "homekey.action.up": "app:" + URL_CAM }, { openThrows: true });
+  assert.equal(press(t, "ArrowUp").handled, true);
+  assert.ok(t.logs.some((l) => l.startsWith("[helpkey] error")));
+  t.observers["homekey.action.up"]("default");
+  assert.equal(press(t, "ArrowUp").handled, false);
+});
+
+await test("arrows: sidemenu and quicksettings; the quick dial key rejects both", () => {
+  const t = load({ "homekey.action.down": "sidemenu", "homekey.action.left": "quicksettings",
+    "helpkey.action.single": "sidemenu", "helpkey.action.double": "quicksettings" });
+  assert.equal(press(t, "ArrowDown").handled, true);
+  assert.equal(sideMenus, 1);
+  assert.equal(press(t, "ArrowLeft").handled, true);
+  assert.equal(sideMenus, 1);
+  assert.equal(t.opened.length, 0);
+  assert.ok(!t.logs.some((l) => l.includes("error")));
+  assert.equal(t.window.__helpKey("onepressed_true", false), false);
+  assert.equal(t.window.__helpKey("dblpressed", false), false);
+});
+
+// ------------------------------------------------ System app side
+const SYS = readFileSync(new URL("../media/homekey_system.js", import.meta.url), "utf8");
+function loadSys(stored, observer) {
+  const observers = {};
+  const ctx = { window: {} };
+  if (observer !== null) {
+    ctx.SettingsObserver = observer || { observe(name, def, cb) {
+      observers[name] = cb;
+      cb(name in stored ? stored[name] : def, name);
+    } };
+  }
+  vm.createContext(ctx);
+  vm.runInContext(SYS, ctx);
+  return { key: ctx.window.__homeKeySys, observers, ctx };
+}
+const ALL = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "SoftLeft", "Backspace", "toString", undefined];
+
+await test("system: stock keys when unset, invalid, without settings or when they throw", () => {
+  for (const t of [loadSys({}), loadSys({ "homekey.action.down": "bogus" }), loadSys({}, null),
+    loadSys({}, { observe() { throw new Error("boom"); } })]) {
+    for (const k of ALL) assert.equal(t.key(k), k);
+  }
+});
+
+await test("system: quicksettings moves to another arrow, and a remapped Down doesn't open it", () => {
+  const t = loadSys({ "homekey.action.left": "quicksettings", "homekey.action.down": "flashlight",
+    "homekey.action.up": "none" });
+  assert.deepEqual(ALL.map(t.key), ["ArrowUp", "", "ArrowDown", "ArrowRight", "SoftLeft", "Backspace", "toString", undefined]);
+  t.observers["homekey.action.down"]("default");
+  assert.equal(t.key("ArrowDown"), "ArrowDown");
+  t.observers["homekey.action.down"]("quicksettings");
+  assert.equal(t.key("ArrowDown"), "ArrowDown");
 });
 
 console.log(`test_helpkey: ${n} tests passed`);

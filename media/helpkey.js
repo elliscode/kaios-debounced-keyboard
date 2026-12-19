@@ -1,4 +1,5 @@
-/* helpkey.js: quick dial ("Help") key actions for the Launcher.
+/* helpkey.js: quick dial ("Help") key and home screen arrow key actions for
+ * the Launcher.
  *
  * Prepended to the Launcher's dist/app.bundle.js by tools/build_media_apps.py
  * (launcher entry). Two edits in the bundle call window.__helpKey(value, sosOn)
@@ -9,6 +10,12 @@
  * Actions come from the system settings helpkey.action.{single,double,triple,long},
  * written by the keyboard's config page. Values: "default" (stock behavior),
  * "none", "flashlight", "app:<manifest URL>". Anything else means "default".
+ *
+ * A third edit calls window.__homeKey(event, openSideMenu) from the home
+ * screen's keydown handler (MainView), with the same return convention. Its actions come from
+ * homekey.action.{up,down,left,right}. "app:" also takes a web page address.
+ * The arrows have two more actions: "sidemenu" (the stock Left action) and
+ * "quicksettings", which the patched System app runs (media/homekey_system.js).
  *
  * It also publishes the list of launchable apps to the setting helpkey.apps
  * (JSON [{name, manifestUrl}]) so the config page can offer them.
@@ -26,8 +33,11 @@
       triplepress: "triple",
       longpressed: "long"
     };
-    var NAMES = ["single", "double", "triple", "long"];
     var actions = { single: "default", double: "default", triple: "default", long: "default" };
+    var ARROWS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+    var arrowActions = { up: "default", down: "default", left: "default", right: "default" };
+    var ARROW_BOUNCE_MS = 250; // a second keydown this soon is contact bounce
+    var lastArrow = { name: null, time: 0 };
     var HIDDEN_ROLES = ["system", "input", "theme", "homescreen", "invisible", "carrier"];
     var watching = false;
 
@@ -45,17 +55,26 @@
       return "default";
     };
 
-    // Read the four settings and keep them current. observe() with
+    var normalizeArrow = function (v) {
+      return v === "sidemenu" || v === "quicksettings" ? v : normalize(v);
+    };
+
+    // Read the settings and keep them current. observe() with
     // observeOnly=false reads the stored value first, and SettingsObserver
     // queues the call if the settings service isn't connected yet.
     var watch = function () {
       if (watching || !so()) return;
       watching = true;
-      NAMES.forEach(function (n) {
-        so().observe("helpkey.action." + n, "default", function (v) {
-          var a = normalize(v);
-          if (a !== actions[n]) log("setting " + n + " = " + a);
-          actions[n] = a;
+      watchInto("helpkey.action.", actions, normalize);
+      watchInto("homekey.action.", arrowActions, normalizeArrow);
+    };
+
+    var watchInto = function (prefix, target, check) {
+      Object.keys(target).forEach(function (n) {
+        so().observe(prefix + n, "default", function (v) {
+          var a = check(v);
+          if (a !== target[n]) log("setting " + n + " = " + a);
+          target[n] = a;
         }, false);
       });
     };
@@ -95,6 +114,32 @@
         return true;
       } catch (e) {
         log("error " + (e && e.message || e));
+        return false;
+      }
+    };
+
+    // Home screen arrows. The stock handler returns early when this is true, so
+    // it starts no press timers and its keyup code (Up = flashlight) is skipped.
+    window.__homeKey = function (e, openSideMenu) {
+      try {
+        watch();
+        var n = e && Object.prototype.hasOwnProperty.call(ARROWS, e.key) ? ARROWS[e.key] : null;
+        if (!n) return false;
+        var a = arrowActions[n];
+        if (a === "default") return false;
+        if (e.preventDefault) e.preventDefault();
+        var now = Date.now();
+        var bounce = lastArrow.name === n && now - lastArrow.time >= 0 && now - lastArrow.time < ARROW_BOUNCE_MS;
+        if (e.repeat || bounce) return true;
+        lastArrow = { name: n, time: now };
+        log(n + " -> " + a);
+        try {
+          if (a === "sidemenu") openSideMenu();
+          else run(a); // "quicksettings": nothing to do here, the System app opens it
+        } catch (err) { log("error " + n + ": " + (err && err.message || err)); }
+        return true;
+      } catch (err) {
+        log("error " + (err && err.message || err));
         return false;
       }
     };

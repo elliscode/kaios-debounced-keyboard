@@ -1,0 +1,113 @@
+// test_helpkey_config.mjs: runs app/js/helpkey_config.js (Quick dial key, Home
+// screen keys, Side menu) against the ids in app/config.html, with a stubbed
+// DOM and settings service. Run: node tools/test_helpkey_config.mjs
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+const HTML = read("app/config.html");
+const SRC = read("app/js/helpkey_config.js");
+const settle = () => new Promise((r) => setTimeout(r, 5));
+const m = (h) => `http://${h}.localhost/manifest.webmanifest`;
+const SIDE = "home.customization.sidemenu";
+const STOCK = [m("contact"), "http://cached.localhost/maps/manifest.webmanifest", m("googlesearch"), m("youtube"), m("settings")];
+
+async function page(store) {
+  const els = {};
+  for (const [, id] of HTML.matchAll(/id="([^"]+)"/g)) {
+    assert.ok(!els[id], "duplicate id " + id);
+    els[id] = {
+      options: [], value: "", listeners: {}, parentNode: { style: {} },
+      addEventListener(e, f) { this.listeners[e] = f; },
+      appendChild(c) { this.options.push(c); },
+      removeChild() { this.options.shift(); },
+      get firstChild() { return this.options[0]; },
+    };
+  }
+  const window = {
+    libSession: { initService: async () => {} },
+    SettingsObserver: {
+      init() {},
+      getValue: async (n) => store[n],
+      // Like the settings service: values go through JSON.
+      setValue: async (l) => { l.forEach((x) => { store[x.name] = JSON.parse(JSON.stringify(x.value)); }); },
+    },
+  };
+  vm.runInNewContext(SRC, {
+    window, setTimeout: () => 0, clearTimeout() {},
+    document: { getElementById: (i) => els[i] || null, createElement: () => ({}), querySelector: () => null },
+  });
+  await settle();
+  const slots = () => [1, 2, 3, 4, 5].map((i) => els["sm-" + i].value);
+  const click = async (id) => { els[id].listeners.click(); await settle(); };
+  return { els, slots, click, status: (p) => els[p + "-status"].textContent };
+}
+const APPS = JSON.stringify([{ name: "Camera", manifestUrl: m("camera") }, { name: "Contacts", manifestUrl: m("contact") }]);
+
+let n = 0;
+async function test(name, fn) { try { await fn(); } catch (e) { console.error("FAIL: " + name); throw e; } n++; }
+
+await test("side menu: unset or unusable settings show the stock list", async () => {
+  for (const v of [undefined, null, "x", [], [{ manifestUrl: m("camera") }], Array(6).fill({ manifestUrl: m("camera") })]) {
+    const p = await page({ "helpkey.apps": APPS, [SIDE]: v });
+    assert.deepEqual(p.slots(), STOCK);
+    assert.match(p.status("sm"), /stock list/);
+  }
+});
+
+await test("side menu: saves exactly 5 {name, manifestUrl} and loads them again", async () => {
+  const store = { "helpkey.apps": APPS };
+  let p = await page(store);
+  p.els["sm-2"].value = m("camera");
+  p.els["sm-5"].value = m("search");
+  await p.click("sm-save");
+  assert.equal(p.status("sm"), "Saved. Reboot the phone to see it.");
+  assert.equal(store[SIDE].length, 5);
+  assert.deepEqual(store[SIDE][1], { name: "Camera", manifestUrl: m("camera") });
+  const want = [STOCK[0], m("camera"), STOCK[2], STOCK[3], m("search")];
+  assert.deepEqual(store[SIDE].map((a) => a.manifestUrl), want);
+  p = await page(store);
+  assert.deepEqual(p.slots(), want);
+  await p.click("sm-defaults");
+  await p.click("sm-save");
+  assert.deepEqual(store[SIDE].map((a) => a.manifestUrl), STOCK);
+});
+
+await test("side menu: an empty slot or the same app twice isn't saved", async () => {
+  const store = { "helpkey.apps": APPS };
+  const p = await page(store);
+  p.els["sm-3"].value = STOCK[0];
+  await p.click("sm-save");
+  assert.match(p.status("sm"), /more than one slot/);
+  p.els["sm-3"].value = "";
+  await p.click("sm-save");
+  assert.match(p.status("sm"), /slot 3/);
+  assert.equal(store[SIDE], undefined);
+});
+
+await test("side menu: one choice per app, with Browser", async () => {
+  const p = await page({ "helpkey.apps": APPS });
+  const urls = p.els["sm-1"].options.map((o) => o.value);
+  assert.equal(new Set(urls).size, urls.length);
+  assert.ok(urls.includes(m("search")) && urls.includes(m("camera")));
+});
+
+await test("arrows and quick dial key: load, save, extra choices on arrows only", async () => {
+  const store = { "helpkey.apps": APPS, "helpkey.action.single": "flashlight", "homekey.action.left": "quicksettings" };
+  const p = await page(store);
+  assert.equal(p.els["hk-single"].value, "flashlight");
+  assert.equal(p.els["ak-left"].value, "quicksettings");
+  assert.ok(!p.els["hk-single"].options.some((o) => o.value === "sidemenu" || o.value === "quicksettings"));
+  p.els["ak-up"].value = "__other__";
+  p.els["ak-up-url"].value = "example.com";
+  await p.click("ak-save");
+  assert.match(p.status("ak"), /Not saved/);
+  p.els["ak-up-url"].value = "https://example.com/x";
+  await p.click("ak-save");
+  assert.match(p.status("ak"), /^Saved/);
+  assert.equal(store["homekey.action.up"], "app:https://example.com/x");
+  assert.equal(store["helpkey.action.single"], "flashlight");
+});
+
+console.log(`test_helpkey_config: ${n} tests passed`);
