@@ -262,6 +262,21 @@ APPS = {
             ("js/sound_manager.js",
              'l.prototype.handleVolumeKey=function(e){',
              'l.prototype.handleVolumeKey=function(e){if("undefined"!=typeof ScreenManager&&!ScreenManager.lidOpened&&!this.isOnCall())return void console.log("[volguard] volume key ignored: lid closed");'),
+            # --- Notices: soft keys ignored for 500 ms after the panel opens.
+            # The home screen's left soft key opens Notices, and in Notices
+            # SoftLeft is "Clear" (SoftRight "Clear all"), so a bounced press
+            # cleared a notice right away. The open time is stamped when the
+            # view takes focus (setHierarchy, at the start of the fade-in) and
+            # again when it reaches "opened"; the later stamp wins.
+            ("dist/app.bundle.js",
+             'setHierarchy(e){if(e){if(this.element.contains(document.activeElement))return;this.element.focus()}else Service.request("NotificationView:close")}',
+             'setHierarchy(e){if(e){if(this.__nvOpenedAt=Date.now(),this.element.contains(document.activeElement))return;this.element.focus()}else Service.request("NotificationView:close")}'),
+            ("dist/app.bundle.js",
+             'this.on("opened",()=>{this.updateTimestamps(),',
+             'this.on("opened",()=>{this.__nvOpenedAt=Date.now(),this.updateTimestamps(),'),
+            ("dist/app.bundle.js",
+             'onKeyDown(e){var t=!1,i=document.activeElement.dataset.notificationId;switch(e.key){',
+             'onKeyDown(e){var t=!1,i=document.activeElement.dataset.notificationId;if(("SoftLeft"===e.key||"SoftRight"===e.key)&&Date.now()-(this.__nvOpenedAt||0)<500)return e.stopPropagation(),void e.preventDefault();switch(e.key){'),
         ],
     },
     # The Launcher (home screen + dialer). CAREFUL: if it doesn't start, it is

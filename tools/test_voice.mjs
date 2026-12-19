@@ -17,7 +17,7 @@ async function later(ms, fn) {
   try { return await fn(); } finally { Date.now = real; }
 }
 
-function world({ session = { token: "T".repeat(40), expiresAt: Date.now() / 1000 + 3600 }, before = "Hi", isFocus = true, mediaRecorder = false } = {}) {
+function world({ session = { token: "T".repeat(40), expiresAt: Date.now() / 1000 + 3600 }, before = "Hi", isFocus = true, inputMode, mediaRecorder = false } = {}) {
   const listeners = { keydown: [], keypress: [], keyup: [], error: [] };
   const els = {};
   const el = (id) => els[id] || (els[id] = {
@@ -89,7 +89,7 @@ function world({ session = { token: "T".repeat(40), expiresAt: Date.now() / 1000
   vm.runInContext(`function Keypad() {} Keypad.prototype._monitor = function () {};`, ctx);
   vm.runInContext(SRC, ctx, { filename: "voice_typing.js" });
   const kp = {
-    inputContext: { isFocus },
+    inputContext: { isFocus, inputMode },
     inputText: { textBeforeCursor: before },
     t9: { isComposing: false, _endComposing() { committed.push("t9"); this.isComposing = false; } },
     _getInputText() { return Promise.resolve(); },
@@ -148,6 +148,15 @@ test("Call when the field isn't focused passes through untouched", async () => {
   const { down, up } = w.press("Call");
   assert.ok(!down.prevented && !up.prevented);
   assert.equal(w.state(), "idle");
+});
+
+test("Call in a field with x-inputmode=\"no-voice\" passes through untouched", async () => {
+  const w = world({ inputMode: "no-voice" });
+  const { down, up } = w.press("Call");
+  await flush();
+  assert.ok(!down.prevented && !up.prevented);
+  assert.equal(w.state(), "idle");
+  assert.equal(w.xhrs.length, 0);
 });
 
 test("full run: record, Call stops, WAV posted with the token, text inserted with a space", async () => {

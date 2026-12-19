@@ -7,6 +7,8 @@
  * and inserts the text at the cursor.
  *   Call or Select  stop and transcribe      Back  cancel (nothing inserted)
  * Recording stops by itself at 60 s and is transcribed.
+ * Opt-out: a field with x-inputmode="no-voice" (reaches us as
+ * inputContext.inputMode) gets Call untouched, for pages that use Call.
  *
  * Login: phone code on config.html ("Voice typing"). The server returns a
  * token (4 months) kept in localStorage keyboard.voice.v1 = { token, expiresAt }.
@@ -512,6 +514,10 @@
 
     if (state === "idle") {
       if (key !== "Call" || !focused()) return;
+      // x-inputmode="no-voice" on the field: the page uses Call itself, so
+      // let the key through untouched (the page can't preventDefault us: the
+      // keyboard sees keys first).
+      if (keypad.inputContext.inputMode === "no-voice") return;
       eat(ev);
       swallowUntilKeyup[key] = true;
       start();

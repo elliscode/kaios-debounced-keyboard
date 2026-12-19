@@ -295,6 +295,12 @@ It needs a login once every 4 months: config page → **Voice typing** → phone
 number → **Text me a code** → enter the code → **Log in**. Without a valid
 login, Call shows a popup that says to log in on the settings page.
 
+A page that uses Call itself can opt a field out: give the input
+`x-inputmode="no-voice"` and Call goes to the page as before. The page's own
+`preventDefault()` can't do this, because the keyboard sees keys first. Gecko
+passes `x-inputmode` to the keyboard as `inputContext.inputMode`, and Keypad
+ignores values it doesn't know, so typing in that field is unchanged.
+
 - Code: `app/js/voice_typing.js` (keys, recording, upload, insert) and
   `app/js/voice_config.js` (login on `config.html`). Token in localStorage
   `keyboard.voice.v1`. Tests: `node tools/test_voice.mjs`.
@@ -312,8 +318,10 @@ its own, with its own deploy endpoint:
 - **Gallery** (`/gN`): opens and lists photos faster.
 - **Video** (`/vN`): opens faster, and the list no longer stops at 10 videos.
 - **System** (`/sN`): Top Sites grow by rows of 3, the KaiStore apps row is
-  removed, the outside screen shows the wallpaper, and the volume keys do
-  nothing while the lid is closed. Test this one on a spare phone first.
+  removed, the outside screen shows the wallpaper, the volume keys do
+  nothing while the lid is closed, and the soft keys are ignored for 500 ms
+  after Notices opens (a bounced left soft key cleared a notice). Test this
+  one on a spare phone first.
 - **Launcher / home screen** (`/pN`): the quick dial key on the side runs an
   action you pick for 1, 2, 3 presses and a long press (open an app,
   flashlight, nothing). Set on `config.html` under **Quick dial key**.
