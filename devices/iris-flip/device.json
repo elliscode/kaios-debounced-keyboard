@@ -1,0 +1,7 @@
+{
+  "name": "Iris Flip",
+  "platform": "KaiOS 3.1 (Gecko 84)",
+  "firmware": "SH3320, QKQ1.200623.002",
+  "stock_keyboard_zip_sha256": "6164c4adc9c82637027f719fa1f4459086c0d09ec1e11563eda7409db30b7d27",
+  "endpoints": { "deploy": "/idN", "rollback": "/irN" }
+}

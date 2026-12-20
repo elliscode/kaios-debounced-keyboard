@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const HTML = read("app/config.html");
 const SRC = read("app/js/helpkey_config.js");
-const DEV = { nokia: read("devices/nokia-2780/keyboard/js/device_info.js"), blu: read("devices/blu-b300v/keyboard/js/device_info.js") };
+const DEV = { nokia: read("devices/nokia-2780/keyboard/js/device_info.js"), blu: read("devices/blu-b300v/keyboard/js/device_info.js"),
+  iris: read("devices/iris-flip/keyboard/js/device_info.js") };
 const settle = () => new Promise((r) => setTimeout(r, 5));
 const m = (h) => `http://${h}.localhost/manifest.webmanifest`;
 const SIDE = "home.customization.sidemenu";
@@ -19,7 +20,7 @@ async function page(store, dev = "nokia") {
   for (const [, id] of HTML.matchAll(/id="([^"]+)"/g)) {
     assert.ok(!els[id], "duplicate id " + id);
     els[id] = {
-      options: [], value: "", textContent: "", listeners: {}, parentNode: { style: {} },
+      options: [], value: "", textContent: "", listeners: {}, style: {}, parentNode: { style: {} },
       addEventListener(e, f) { this.listeners[e] = f; },
       appendChild(c) { this.options.push(c); },
       removeChild() { this.options.shift(); },
@@ -137,6 +138,29 @@ await test("browser start page: shows the stored page, saves empty for pinned si
   assert.match(p.status("bh"), /^Saved\. Reboot/);
   assert.equal(store[HOME], "");
   assert.equal((await page({})).els["bh-page"].value, "pinned");
+});
+
+await test("Iris: no quick dial section; the rest loads and saves", async () => {
+  const store = { "helpkey.apps": APPS };
+  const p = await page(store, "iris");
+  assert.equal(p.els["hk-section"].style.display, "none");
+  assert.equal(p.els["hk-single"].options.length, 0);
+  assert.equal((await page({}, "blu")).els["hk-section"].style.display, undefined);
+  assert.match(p.status("ak"), /^Loaded/);
+  p.els["ak-up"].value = "none";
+  await p.click("ak-save");
+  assert.equal(store["homekey.action.up"], "none");
+  p.els["ok-ok"].value = "__other__";
+  p.els["ok-ok-url"].value = "https://example.com/voice";
+  await p.click("ok-save");
+  assert.equal(store["homekey.action.ok"], "app:https://example.com/voice");
+  assert.match(p.status("fk"), /^Loaded/);
+  p.els["fk-press"].value = "app:" + m("camera");
+  await p.click("fk-save");
+  assert.equal(store["favkey.action.press"], "app:" + m("camera"));
+  assert.match(p.status("fk"), /System app/);
+  assert.equal((await page({}, "blu")).els["fk-section"].style.display, "none");
+  assert.equal((await page({}, "blu")).els["ok-section"].style.display, "none");
 });
 
 console.log(`test_helpkey_config: ${n} tests passed`);

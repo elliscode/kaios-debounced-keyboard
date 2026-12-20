@@ -1,19 +1,13 @@
-// test_loadbar.mjs: a web page opened in the BLU's pre-made window must clear
-// its loading state, also when it finishes loading before the first paint.
-// Runs the BLU's own window code (KaiOS's, not committed), stock and as built:
-//   make system DEVICE=blu-b300v
+// test_loadbar.mjs: a web page opened in the pre-made window (BLU, Iris Flip)
+// must clear its loading state, also when it finishes loading before the first
+// paint. Runs each phone's own window code (KaiOS's, not committed), stock and
+// as built: make system DEVICE=blu-b300v (or iris-flip)
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const root = path.join(import.meta.dirname, '..');
-const STOCK = path.join(root, 'vendor/blu-b300v/system/application.zip');
-const BUILT = path.join(root, 'build/blu-b300v/system/application.zip');
-if (!fs.existsSync(STOCK) || !fs.existsSync(BUILT)) {
-  console.log('test_loadbar: skipped (no BLU System app in vendor/ or build/)');
-  process.exit(0);
-}
 const read = (zip, name) => execFileSync('unzip', ['-p', zip, name], { encoding: 'utf8', maxBuffer: 1 << 26 });
 
 function run(zip, paintedFirst) {
@@ -51,14 +45,23 @@ function run(zip, paintedFirst) {
   return { stuck: win.loading, error };
 }
 
-let bad = 0;
+let bad = 0, ran = 0;
+for (const device of ['blu-b300v', 'iris-flip']) {
+const STOCK = path.join(root, `vendor/${device}/system/application.zip`);
+const BUILT = path.join(root, `build/${device}/system/application.zip`);
+if (!fs.existsSync(STOCK) || !fs.existsSync(BUILT)) {
+  console.log(`skip ${device}: no System app in vendor/ or build/`);
+  continue;
+}
+ran++;
 for (const [name, zip, painted, stuck] of [
   ['stock, painted first', STOCK, true, false], ['stock, loaded first', STOCK, false, true],
   ['built, painted first', BUILT, true, false], ['built, loaded first', BUILT, false, false]]) {
   const r = run(zip, painted);
   const ok = r.stuck === stuck;
   if (!ok) bad++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: bar ${r.stuck ? 'stuck' : 'hidden'}${r.error ? ` (${r.error})` : ''}`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${device}, ${name}: bar ${r.stuck ? 'stuck' : 'hidden'}${r.error ? ` (${r.error})` : ''}`);
+}
 }
 if (bad) process.exit(1);
-console.log('test_loadbar: passed');
+console.log(`test_loadbar: ${ran ? 'passed' : 'skipped'}`);

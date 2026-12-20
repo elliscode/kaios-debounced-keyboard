@@ -1,20 +1,21 @@
-// test_clatfix.mjs: media/clatfix_system.js against the BLU's own
-// NetworkManager.jsm, with a fake network layer underneath.
+// test_clatfix.mjs: media/clatfix_system.js against the phones'
+// own NetworkManager.jsm (BLU, Iris Flip), with a fake network layer underneath.
 // The module is KaiOS's code (not committed). To get it:
 //   adb pull /system/b2g/omni.ja
-//   unzip -p omni.ja modules/NetworkManager.jsm > vendor/blu-b300v/gecko/NetworkManager.jsm
+//   unzip -p omni.ja modules/NetworkManager.jsm > vendor/<device>/gecko/NetworkManager.jsm
 import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const jsm = path.join(root, 'vendor/blu-b300v/gecko/NetworkManager.jsm');
-if (!fs.existsSync(jsm)) {
-  console.log('test_clatfix: skipped (no vendor/blu-b300v/gecko/NetworkManager.jsm)');
+const jsmOf = (device) => path.join(root, `vendor/${device}/gecko/NetworkManager.jsm`);
+const devices = ['blu-b300v', 'iris-flip'].filter((d) => fs.existsSync(jsmOf(d)));
+if (!devices.length) {
+  console.log('test_clatfix: skipped (no vendor/<device>/gecko/NetworkManager.jsm)');
   process.exit(0);
 }
-const src = fs.readFileSync(jsm, 'utf8');
+let src; // the module under test
 const ours = fs.readFileSync(path.join(root, 'media/clatfix_system.js'), 'utf8');
 
 const deep=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'x':k in t?t[k]:t[k]=deep(),apply:()=>undefined,set:(t,k,v)=>(t[k]=v,true)});
@@ -55,11 +56,14 @@ const REAL = 'rmnet_data1';
 // scenario: [stock must fail, IPv4 interface with the fix]
 const expect = { clean: [false, REAL], stopped: [true, REAL], overlap: [false, REAL], 'only clat': [false, 'v4-' + REAL] };
 let bad = 0;
+for (const device of devices) {
+src = fs.readFileSync(jsmOf(device), 'utf8');
 for (const [s, [stockFails, iface]] of Object.entries(expect)) {
   const a = await run(null, s), b = await run(fix, s);
   const ok = !!a.failed === stockFails && !b.failed && b.v4 === iface;
   if (!ok) bad++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${s}: stock ${a.failed || 'OK'}; fixed ${b.failed || 'OK'} via ${b.v4}`);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${device}, ${s}: stock ${a.failed || 'OK'}; fixed ${b.failed || 'OK'} via ${b.v4}`);
+}
 }
 // It must never throw, whatever is missing.
 for (const args of [[undefined, undefined], [{ import() { throw new Error('x'); } }, {}], [{ import: () => ({}) }, {}],

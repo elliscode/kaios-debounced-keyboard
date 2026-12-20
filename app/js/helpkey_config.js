@@ -7,7 +7,10 @@
  * (media/helpkey.js) reads; changes apply on the next press. Reads the app
  * list the Launcher publishes in helpkey.apps.
  * Values: "default", "none", "flashlight", "app:<manifest URL or web page>".
- * Arrows only: "sidemenu", and "quicksettings" (run by the patched System app,
+ * favkey.action.press is the heart key (heartKey in device_info.js), run by the
+ * patched System app (media/favkey_system.js).
+ * homekey.action.ok is holding OK (phones with holdOk in device_info.js).
+ * Arrows only: "sidemenu" (also OK), and "quicksettings" (run by the patched System app,
  * media/homekey_system.js).
  * See HELPKEY.md.
  *
@@ -137,7 +140,8 @@
           return;
         }
         PATTERNS.forEach(function (p, i) { fill(p, list[i].value); });
-        setStatus("Saved. Applies on the next press (with the patched home screen installed).");
+        setStatus("Saved. Applies on the next press (with the patched " +
+          (id === "fk" ? "System app" : "home screen") + " installed).");
       }).catch(function (e) {
         setStatus("Save failed: " + (e && (e.message || e)), true);
       });
@@ -313,6 +317,9 @@
 
   // Texts that differ per phone.
   function describeDevice() {
+    if (!DEVICE.heartKey) document.getElementById("fk-section").style.display = "none";
+    if (!DEVICE.holdOk) document.getElementById("ok-section").style.display = "none";
+    if (DEVICE.sideKey === false) document.getElementById("hk-section").style.display = "none";
     document.getElementById("hk-sos").textContent = DEVICE.sosHint;
     document.getElementById("sm-hint").textContent = DEVICE.sideHint;
     Object.keys(DEVICE.arrows).forEach(function (p) {
@@ -323,7 +330,6 @@
   function start() {
     describeDevice();
     var sections = [
-      makeSection("hk", "helpkey.action.", ["single", "double", "triple", "long"], []),
       makeSection("ak", "homekey.action.", ["up", "down", "left", "right"], [
         ["quicksettings", "Open quick settings"],
         ["sidemenu", "Open side menu"]
@@ -331,6 +337,15 @@
       makeSideMenu(),
       makeBrowserHome()
     ];
+    if (DEVICE.heartKey) {
+      sections.push(makeSection("fk", "favkey.action.", ["press"], [["flashlight", "Flashlight on/off"]]));
+    }
+    if (DEVICE.holdOk) {
+      sections.push(makeSection("ok", "homekey.action.", ["ok"], [["sidemenu", "Open side menu"]]));
+    }
+    if (DEVICE.sideKey !== false) {
+      sections.unshift(makeSection("hk", "helpkey.action.", ["single", "double", "triple", "long"], []));
+    }
     function setStatus(text, isError) {
       sections.forEach(function (s) { s.setStatus(text, isError); });
     }

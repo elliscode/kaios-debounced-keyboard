@@ -3,7 +3,8 @@
 #
 # /system/b2g/webapps/<app>/ is readable over adb (unlike /data/local/webapps).
 # The copies go to vendor/stock/<app>/ for the Nokia 2780 and to
-# vendor/blu-b300v/<app>/ for the BLU B300V (gitignored: it's KaiOS's code).
+# vendor/blu-b300v/<app>/ for the BLU B300V, vendor/iris-flip/<app>/ for the
+# Iris Flip (gitignored: it's KaiOS's code).
 # With two phones connected, pick one with ANDROID_SERIAL.
 # tools/build_media_apps.py builds from these.
 #
@@ -23,6 +24,9 @@ model="$(adb shell getprop ro.product.model | tr -d '\r')"
 if [ "$model" = "B300V" ]; then
   DEST="$ROOT/vendor/blu-b300v"
   [ ${#APPS[@]} -gt 0 ] || APPS=(gallery video shared system launcher contact settings)
+elif [ "$model" = "SH3320" ]; then
+  DEST="$ROOT/vendor/iris-flip"
+  [ ${#APPS[@]} -gt 0 ] || APPS=(gallery video shared system launcher)
 else
   DEST="$ROOT/vendor/stock"
   [ ${#APPS[@]} -gt 0 ] || APPS=(gallery video shared system)

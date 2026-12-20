@@ -30,6 +30,9 @@ Serves:
   /bk  Contacts rollback
   /be  Settings deploy     (build/blu-b300v/deploy_settings.js), BLU only
   /bf  Settings rollback
+  Iris Flip (the Nokia letter with an i in front; I works too):
+  /id /ir keyboard, /ig /ih Gallery, /iv /iw Video, /is /it System,
+  /ip /iq Launcher, /il listing of vroot (files in build/iris-flip/)
   Each also answers with any number after the letter (/d7, /bd2, /g3, ...), so every
   import can use a URL the phone has never seen.
   /    anything else from this repo (handy for reading files)
@@ -72,6 +75,17 @@ ALIASES = {
     "/be": "build/blu-b300v/deploy_settings.js",
     "/bf": "build/blu-b300v/recover_settings.js",
     "/bl": "deploy/vroot_list.js",
+    "/id": "build/iris-flip/deploy_selfcontained.js",
+    "/ir": "deploy/fs_recover.js",
+    "/ig": "build/iris-flip/deploy_gallery.js",
+    "/ih": "build/iris-flip/recover_gallery.js",
+    "/iv": "build/iris-flip/deploy_video.js",
+    "/iw": "build/iris-flip/recover_video.js",
+    "/is": "build/iris-flip/deploy_system.js",
+    "/it": "build/iris-flip/recover_system.js",
+    "/ip": "build/iris-flip/deploy_launcher.js",
+    "/iq": "build/iris-flip/recover_launcher.js",
+    "/il": "deploy/vroot_list.js",
 }
 
 
@@ -89,7 +103,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         # Numbered aliases: /d2, /bd2, /g3, ... (avoid any cached module URL).
-        m = re.match(r"^/([bB]?)([a-z])\d*$", path)
+        m = re.match(r"^/([bBiI]?)([a-z])\d*$", path)
         target = ALIASES.get("/" + m.group(1).lower() + m.group(2)) if m else None
         if target:
             try:
@@ -120,11 +134,11 @@ def main():
     httpd = ThreadingHTTPServer((args.bind, args.port), Handler)
     host = args.bind if args.bind != "0.0.0.0" else "<your-LAN-IP>"
     print(f"serving {ROOT}", flush=True)
-    for name, b in (("Nokia 2780", ""), ("BLU B300V", "b")):
+    for name, b in (("Nokia 2780", ""), ("BLU B300V", "b"), ("Iris Flip", "i")):
         print(f"{name}: deploy   javascript:import('http://{host}:{args.port}/{b}d1')", flush=True)
         print(f"{name}: rollback javascript:import('http://{host}:{args.port}/{b}r1')", flush=True)
     print("deploy/rollback: gallery /gN /hN, video /vN /wN, launcher /pN /qN, system /sN /tN", flush=True)
-    print("BLU: the same with a b in front (/bgN, ...)", flush=True)
+    print("BLU: the same with a b in front (/bgN, ...); Iris: with an i (/igN, ...)", flush=True)
     httpd.serve_forever()
 
 

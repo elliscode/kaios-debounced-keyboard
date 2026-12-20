@@ -1,7 +1,7 @@
 # Nokia 2780
 
 What is specific to this phone. How the patching works on every phone: NOTES.md.
-Setup and deploy steps: SETUP.md. The other phone: BLU-B300V.md.
+Setup and deploy steps: SETUP.md. The other phones: BLU-B300V.md, IRIS-FLIP.md.
 
 ## The phone
 

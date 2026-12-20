@@ -2,11 +2,12 @@
  *
  * Prepended to the System app's js/homescreen_handler.js by
  * tools/build_media_apps.py (system entry). Stock: the System app opens the
- * quick settings panel on ArrowDown whenever the home screen is showing,
- * whatever the Launcher does with the key. One edit there runs the key through
- * window.__homeKeySys(key) first:
- *   - an arrow set to "quicksettings" counts as ArrowDown (opens the panel);
- *   - ArrowDown set to anything else but "default" counts as "" (no panel);
+ * quick settings panel on one arrow whenever the home screen is showing,
+ * whatever the Launcher does with the key. That arrow is ArrowDown, unless
+ * media/homekey_up.js came first (Iris Flip: ArrowUp). One edit there runs the
+ * key through window.__homeKeySys(key) first:
+ *   - an arrow set to "quicksettings" counts as that arrow (opens the panel);
+ *   - that arrow set to anything else but "default" counts as "" (no panel);
  *   - every other key is returned unchanged.
  * Settings: homekey.action.{up,down,left,right}, shared with
  * media/helpkey.js (the Launcher side, which runs the other actions).
@@ -17,6 +18,7 @@
 (function () {
   try {
     var ARROWS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+    var PANEL = window.__homeKeyPanel || "ArrowDown";
     var actions = { up: "default", down: "default", left: "default", right: "default" };
     var watching = false;
 
@@ -44,8 +46,8 @@
         watch();
         if (!Object.prototype.hasOwnProperty.call(ARROWS, key)) return key;
         var a = actions[ARROWS[key]];
-        if (a === "quicksettings") return "ArrowDown";
-        if (key === "ArrowDown" && a !== "default") return "";
+        if (a === "quicksettings") return PANEL;
+        if (key === PANEL && a !== "default") return "";
         return key;
       } catch (e) {
         return key;

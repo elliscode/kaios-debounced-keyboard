@@ -1,7 +1,8 @@
 // test_helpkey.mjs: tests media/helpkey.js (the Launcher's quick dial key
 // and home screen arrow actions) with a stubbed SettingsObserver, window.open, flashlight and AppStore.
 // Run: node tools/test_helpkey.mjs
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
@@ -219,9 +220,26 @@ await test("arrows: sidemenu and quicksettings; the quick dial key rejects both"
   assert.equal(t.window.__helpKey("dblpressed", false), false);
 });
 
+await test("hold OK: app, side menu; nothing when unset, invalid or throwing", () => {
+  let menus = 0;
+  const hold = (v, opts) => {
+    const t = load(v === undefined ? {} : { "homekey.action.ok": v }, opts);
+    t.window.__homeKeyHold(() => menus++);
+    return t.opened.length;
+  };
+  assert.equal(hold("app:" + URL_CAM), 1);
+  assert.equal(hold("app:https://example.com/voice"), 1);
+  for (const v of [undefined, "default", "none", "quicksettings", "bogus"]) assert.equal(hold(v), 0);
+  assert.equal(menus, 0);
+  assert.equal(hold("sidemenu"), 0);
+  assert.equal(menus, 1);
+  hold("app:" + URL_CAM, { openThrows: true });
+});
+
 // ------------------------------------------------ System app side
 const SYS = readFileSync(new URL("../media/homekey_system.js", import.meta.url), "utf8");
-function loadSys(stored, observer) {
+const SYS_UP = readFileSync(new URL("../media/homekey_up.js", import.meta.url), "utf8");
+function loadSys(stored, observer, up) {
   const observers = {};
   const ctx = { window: {} };
   if (observer !== null) {
@@ -231,7 +249,7 @@ function loadSys(stored, observer) {
     } };
   }
   vm.createContext(ctx);
-  vm.runInContext(SYS, ctx);
+  vm.runInContext((up ? SYS_UP : "") + SYS, ctx);
   return { key: ctx.window.__homeKeySys, observers, ctx };
 }
 const ALL = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "SoftLeft", "Backspace", "toString", undefined];
@@ -251,6 +269,51 @@ await test("system: quicksettings moves to another arrow, and a remapped Down do
   assert.equal(t.key("ArrowDown"), "ArrowDown");
   t.observers["homekey.action.down"]("quicksettings");
   assert.equal(t.key("ArrowDown"), "ArrowDown");
+});
+
+await test("system, Iris: the stock arrow for quick settings is Up", () => {
+  for (const k of ALL) assert.equal(loadSys({}, undefined, true).key(k), k);
+  const t = loadSys({ "homekey.action.left": "quicksettings", "homekey.action.down": "none", "homekey.action.up": "none" }, undefined, true);
+  assert.deepEqual(ALL.map(t.key), ["", "ArrowDown", "ArrowUp", "ArrowRight", "SoftLeft", "Backspace", "toString", undefined]);
+});
+
+// ------------------------------------------------ Iris Flip heart key
+// Runs the phone's own hardware_buttons.js as built, when it's there.
+const IRIS_SYSTEM = new URL("../build/iris-flip/system/application.zip", import.meta.url).pathname;
+const FAV = existsSync(IRIS_SYSTEM)
+  ? execFileSync("unzip", ["-p", IRIS_SYSTEM, "js/hardware_buttons.js"], { encoding: "utf8" }) : null;
+if (!FAV) console.log("skip Iris heart key: no build/iris-flip/system");
+else await test("heart key: stock, app, web page, none, locked, in a call", async () => {
+  const run = async (action, { locked = false, calls = [], current = "http://launcher.localhost/m", observe } = {}) => {
+    const got = [];
+    const ctx = {
+      console, setTimeout: () => 1, clearTimeout() {}, dump() {}, debug() {}, DUMP() {}, addEventListener() {},
+      dispatchEvent: (e) => got.push(e.type + " " + e.detail.url),
+      CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o.detail; } },
+      BrowserKeyEventManager: class {}, WebActivity: class { constructor(n) { this.n = n; } start() { got.push("activity " + this.n); } },
+      Service: { query: (q) => q === "locked" ? locked : q === "ScreenManager.lidOpened", request() {}, register() {}, currentApp: { manifestUrl: current } },
+      AppsManager: { launch: (u) => got.push("launch " + u) },
+      applications: { getByManifestURL: (u) => u === URL_CAM ? {} : null },
+      SettingsObserver: { observe: observe || ((n, d, cb) => cb(n === "favkey.action.press" ? action : d)) },
+      navigator: { b2g: { telephony: { calls, conferenceGroup: { calls: [] } }, odmengineManager: { setPropertyValue: async () => {}, getPropertyValue: async () => "0" } } },
+    };
+    ctx.window = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(FAV, ctx);
+    ctx.hardwareButtons.state.process("favorites-button-press");
+    await new Promise((r) => setTimeout(r, 2));
+    return got;
+  };
+  const STOCK = ["activity favorite"];
+  for (const a of ["default", undefined, "bogus", "app:javascript:alert(1)"]) assert.deepEqual(await run(a), STOCK);
+  assert.deepEqual(await run("none", { observe() { throw new Error("boom"); } }), STOCK);
+  assert.deepEqual(await run("app:" + URL_CAM), ["launch " + URL_CAM]);
+  assert.deepEqual(await run("app:" + URL_CAM, { current: URL_CAM }), []);
+  assert.deepEqual(await run("app:https://example.com/a"), ["webapps-launch https://example.com/a"]);
+  assert.deepEqual(await run("none"), []);
+  assert.deepEqual(await run("flashlight"), []);
+  assert.deepEqual(await run("app:" + URL_CAM, { locked: true }), []);
+  assert.deepEqual(await run("app:" + URL_CAM, { calls: [{}] }), []);
 });
 
 // ------------------------------------------------ BLU B300V side key

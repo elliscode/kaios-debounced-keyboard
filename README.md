@@ -1,4 +1,4 @@
-# KaiOS keyboard debounce (Nokia 2780, BLU B300V)
+# KaiOS keyboard debounce (Nokia 2780, BLU B300V, Iris Flip)
 
 > This repo is for KaiOS 3. If you have a KaiOS 4 device, please go to the
 > `kaios4-debounced-keyboard` repo.
@@ -9,14 +9,14 @@ without touching `/system`. The suggestion bar is pink so you can tell the
 patched build is live.
 
 **Quick start:** SETUP.md · **How/why it works:** NOTES.md ·
-**Per phone:** NOKIA-2780.md, BLU-B300V.md
+**Per phone:** NOKIA-2780.md, BLU-B300V.md, IRIS-FLIP.md
 
 ## What this repo contains
 
 - `app/` — keyboard source shared by every phone (`js/debounce*.js`,
   `js/predict*.js`, `config.html`, and the stock files that don't differ).
-- `devices/<device>/` — the stock files that differ per phone: `nokia-2780` and
-  `blu-b300v`.
+- `devices/<device>/` — the stock files that differ per phone: `nokia-2780`,
+  `blu-b300v` and `iris-flip`.
 - `build/<device>/application.zip` — signed package (OStore-style signature block).
 - `build/<device>/deploy_selfcontained.js` — deploy module with the package embedded, so
   the phone needs no XHR (the System page's CSP blocks it).
@@ -85,7 +85,7 @@ And on the phone (loader must be redone after the reboot):
    ```
 3. Reboot. Pink bar = patched keyboard live.
 
-On a BLU B300V, use `/bd` instead of `/d`.
+On a BLU B300V, use `/bd` instead of `/d`; on an Iris Flip, `/id`.
 
 Full details: SETUP.md. After editing anything under `app/` or `devices/`, run
 `make build` and redeploy with a fresh `/d2`, `/d3`, … (see

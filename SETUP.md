@@ -5,6 +5,9 @@ front of the endpoint: `/bd` (or `/bd2`, `/bd3`, …) to deploy and `/br` to rol
 back. The BLU's Video app (no ads, no "online picks" page) is `/bv`, rollback
 `/bw`; its Gallery is `/bg`, rollback `/bh`. Don't deploy the Nokia's Gallery, Video, System or Launcher builds to it.
 
+The Iris Flip works the same way with an `i`: `/id`, rollback `/ir`, and so on.
+Its Gallery, Video, System and Launcher builds are its own too.
+
 This is the exact path that works. The two non-obvious rules:
 
 1. A fresh phone has **no ADB**. Enable it first with JScalated, then do a **full
@@ -14,7 +17,7 @@ This is the exact path that works. The two non-obvious rules:
 
 ## 0. Prerequisites
 
-- Nokia 2780 or BLU B300V (KaiOS 3.1), USB **data** cable.
+- Nokia 2780, BLU B300V or Iris Flip (KaiOS 3.1), USB **data** cable.
 - Mac with Python 3 and `adb` (`zip` and `shasum` ship with macOS).
 - This repo:
   ```sh
@@ -110,7 +113,7 @@ javascript:import('http://127.0.0.1:8088/d')
 Watch:
 
 - Mac server: `… /d -> build/nokia-2780/deploy_selfcontained.js`
-  (`/bd -> build/blu-b300v/…` for the BLU)
+  (`/bd -> build/blu-b300v/…` for the BLU, `/id -> build/iris-flip/…` for the Iris)
 - phone log: `adb -s <serial> logcat -s Gecko | grep kbdeploy` (or
   `adb logcat | grep kbdeploy`) → `[kbdeploy] … DEPLOY OK`
 

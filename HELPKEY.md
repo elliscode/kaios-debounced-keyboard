@@ -317,3 +317,25 @@ Built and deployed 2026-12-19 (`make launcher DEVICE=blu-b300v`). Uses
 - The BLU's own side menu: WhatsApp, Facebook, YouTube, Maps, Assistant.
   Missing apps are replaced by KaiStore, Browser, KaiWeather, KaiNews, Search
   (by position).
+
+## Iris Flip
+
+Built 2026-12-20 (`make launcher DEVICE=iris-flip`) and deployed the same day.
+
+- The phone has no side key, so `media/helpkey.js` only handles the
+  arrows there and publishes the app list. `sideKey: false` in `device_info.js`
+  hides the "Quick dial key" section.
+- Arrows, stock: Up opens quick settings (System app), Down opens Messages, Left
+  opens the side menu, Right opens Contacts. `media/homekey_up.js` tells
+  `media/homekey_system.js` that Up is the stock arrow.
+- Holding OK for 1.5 s opened the assistant. Our build runs the setting
+  `homekey.action.ok` instead (config page, "Hold OK"): an app, a web page or the
+  side menu. Default does nothing.
+- No flashlight action, for the same reason as on the BLU.
+- The stock side menu: WhatsApp, Facebook, Assistant, Maps, Search. Missing apps
+  are replaced by KaiStore, Browser, YouTube, KaiNews, KaiWeather (by position).
+- Heart key: Gecko reports it as `Favorites`, and the **System app**
+  (`js/hardware_buttons.js`) opens the favorite contacts with it from any app.
+  `media/favkey_system.js` runs the setting `favkey.action.press` instead: an app,
+  a web page, the flashlight (tried, works) or nothing. Config page, "Heart key". During a call
+  it does nothing, as in stock.

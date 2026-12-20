@@ -17,6 +17,10 @@
  * The arrows have two more actions: "sidemenu" (the stock Left action) and
  * "quicksettings", which the patched System app runs (media/homekey_system.js).
  *
+ * window.__homeKeyHold(openSideMenu) runs homekey.action.ok when OK is held on the
+ * home screen (Iris Flip only, in place of the stock assistant). "default" does
+ * nothing there.
+ *
  * It also publishes the list of launchable apps to the setting helpkey.apps
  * (JSON [{name, manifestUrl}]) so the config page can offer them.
  *
@@ -36,6 +40,7 @@
     var actions = { single: "default", double: "default", triple: "default", long: "default" };
     var ARROWS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
     var arrowActions = { up: "default", down: "default", left: "default", right: "default" };
+    var holdActions = { ok: "default" };
     var ARROW_BOUNCE_MS = 250; // a second keydown this soon is contact bounce
     var lastArrow = { name: null, time: 0 };
     var HIDDEN_ROLES = ["system", "input", "theme", "homescreen", "invisible", "carrier"];
@@ -67,6 +72,9 @@
       watching = true;
       watchInto("helpkey.action.", actions, normalize);
       watchInto("homekey.action.", arrowActions, normalizeArrow);
+      watchInto("homekey.action.", holdActions, function (v) {
+        return v === "sidemenu" ? v : normalize(v);
+      });
     };
 
     var watchInto = function (prefix, target, check) {
@@ -142,6 +150,16 @@
         log("error " + (err && err.message || err));
         return false;
       }
+    };
+
+    window.__homeKeyHold = function (openSideMenu) {
+      try {
+        watch();
+        var a = holdActions.ok;
+        log("hold ok -> " + a);
+        if (a === "sidemenu") openSideMenu();
+        else run(a); // "default" and "none" do nothing
+      } catch (err) { log("error hold ok: " + (err && err.message || err)); }
     };
 
     // ------------------------------------------------ app list for config page

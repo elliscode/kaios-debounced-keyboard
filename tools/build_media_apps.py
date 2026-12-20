@@ -8,6 +8,9 @@ build/blu-b300v/deploy_<app>.js (/bgN, /bvN, /bsN, /bpN) and
 recover_<app>.js (/bhN, /bwN, /btN, /bqN). BLU only: contact (/bcN, /bkN)
 and settings (/beN, /bfN).
 
+For the Iris Flip (--device iris-flip): vendor/iris-flip/<app>/ in,
+build/iris-flip/ out, the Nokia's letters with an i in front (/igN, /ihN, ...).
+
 Nokia 2780 (default):
 Input:  vendor/stock/<app>/application.zip + manifest.webmanifest
         vendor/stock/shared/application.zip (for js/utils/media/mediadb.js)
@@ -547,12 +550,92 @@ BLU_APPS = {
     },
 }
 
+
+# Iris Flip (Consumer Cellular, SH3320). Contacts and Settings need no patch.
+IRIS_APPS = {
+    "gallery": APPS["gallery"],
+    # Built from the factory 3.0.0, which has no ads. The phone updates itself to
+    # 3.2.16 (ads, online page), so no update URL and the same version number.
+    "video": {
+        "perf_tag": "vperf",
+        "deploy_tag": "vdeploy",
+        "recover_tag": "vrecover",
+        "perf_into": "js/db.js",
+        "manifest_drop": ["updateURL", "dependencies"],
+        "manifest_version": "3.2.16",
+        "edits": without(
+            BLU_APPS["video"]["edits"],
+            '    <script defer="" src="js/ads/',
+            "ThumbnailList.prototype.getBannerAd",
+            "'http://shared.localhost/") + [
+            ("js/video.js",
+             '"http://shared.localhost/js/utils/media/mediadb.js"',
+             '"js/mediadb.js"'),
+        ],
+    },
+    # The BLU's System edits, minus its block list, which this phone doesn't have.
+    "system": {
+        "deploy_tag": "sdeploy",
+        "recover_tag": "srecover",
+        # The last one ends up first in the file.
+        "prepend": BLU_APPS["system"]["prepend"] + [
+            ("js/homescreen_handler.js", "media/homekey_up.js"),
+            ("js/hardware_buttons.js", "media/favkey_system.js"),
+        ],
+        # Shutdown: without the Consumer Cellular clip the phone powers off at
+        # once (js/sleep_menu.js, logoLoader.onnotfound).
+        "remove": ["resources/power/carrier_power_off.mp4"],
+        # Second half of the startup screen. The first half is the boot animation
+        # in /system, which can't be changed. 240x320.
+        "replace": {"resources/branding/initlogo.png": os.path.join("devices", "iris-flip", "startup.png")},
+        "edits": without(
+            BLU_APPS["system"]["edits"],
+            "'https://ajax.googleapis.com/", "'https://cdn.jsdelivr.net/", "'https://unpkg.com'") + [
+            # Heart key: the action picked on the config page. Calls keep the
+            # stock behavior (nothing happens).
+            ("js/hardware_buttons.js",
+             ':(dump("--jyx-open favorite list"),void navigator',
+             ':window.__favKey&&window.__favKey(this.hardwareButtons)?void 0:(dump("--jyx-open favorite list"),void navigator'),
+            # No assistant: its browser tile, mic soft keys and long mic press go.
+            # Voice input (dictation) is separate and stays.
+            ("dist/app.bundle.js",
+             "isVAEnabled(){return this._isEnabled&&this._isVAInstalled}",
+             "isVAEnabled(){return!1}"),
+            ("dist/app.bundle.js", "launchVA(){let e=", "launchVA(){return;let e="),
+        ],
+    },
+    # Home screen arrows. This Launcher has no quick dial key, so helpkey.js only
+    # handles the arrows and publishes the app list.
+    "launcher": {
+        "deploy_tag": "ldeploy",
+        "recover_tag": "lrecover",
+        "prepend": [("dist/app.bundle.js", "media/helpkey.js")],
+        "edits": [
+            ("dist/app.bundle.js",
+             'if(!N.customEvtentKey(t,r,O.default)){switch(t){case"ArrowLeft":',
+             'if(!(window.__homeKey&&window.__homeKey(e,function(){g.default.query("Sidemenu.itemCount")>0&&g.default.request("openSheet","sidemenu")}))&&!N.customEvtentKey(t,r,O.default)){switch(t){case"ArrowLeft":'),
+            # Holding OK opened the assistant; now it runs the action picked on
+            # the config page.
+            ("dist/app.bundle.js",
+             'case"Enter":N.sendActivity({name:"voice-assistant",data:{from:"Homescreen"}});break;',
+             'case"Enter":window.__homeKeyHold&&window.__homeKeyHold(function(){g.default.query("Sidemenu.itemCount")>0&&g.default.request("openSheet","sidemenu")});break;'),
+            # Stock: if an app opens before OK is released, the "was held" mark
+            # stays and the next short press is ignored. Clear it on a new press.
+            ("dist/app.bundle.js",
+             '!n._longPressTimer){n.keydownRecords.set(t,Date.now());',
+             '!n._longPressTimer){e.repeat||(n._longPressActionTriggered=!1),n.keydownRecords.set(t,Date.now());'),
+        ],
+    },
+}
+
 # Per device: app table, stock packages, output directory, default apps.
 DEVICES = {
     "nokia-2780": (APPS, os.path.join(ROOT, "vendor", "stock"),
                    os.path.join(ROOT, "build"), ["gallery", "video"]),
     "blu-b300v": (BLU_APPS, os.path.join(ROOT, "vendor", "blu-b300v"),
                   os.path.join(ROOT, "build", "blu-b300v"), ["gallery", "video"]),
+    "iris-flip": (IRIS_APPS, os.path.join(ROOT, "vendor", "iris-flip"),
+                  os.path.join(ROOT, "build", "iris-flip"), ["gallery", "video"]),
 }
 
 
@@ -608,10 +691,17 @@ def build(app, device):
     # 0. Files left out or replaced whole.
     for rel in cfg.get("remove", []):
         os.remove(os.path.join(work, rel))
-    for rel, text in cfg.get("replace", {}).items():
+    for rel, new in cfg.get("replace", {}).items():  # text, or for a .png the file to copy
         if not os.path.exists(os.path.join(work, rel)):
             sys.exit(f"{rel} isn't in {stock_zip}")
-        open(os.path.join(work, rel), "w", encoding="utf-8").write(text)
+        if rel.endswith(".png"):
+            # Same width and height (bytes 16-23 of a PNG) as the stock picture.
+            src, dst = os.path.join(ROOT, new), os.path.join(work, rel)
+            if open(src, "rb").read(24)[16:] != open(dst, "rb").read(24)[16:]:
+                sys.exit(f"{new} isn't the same size as the stock {rel}")
+            shutil.copyfile(src, dst)
+        else:
+            open(os.path.join(work, rel), "w", encoding="utf-8").write(new)
 
     # 1. Timing logger (gallery / video only).
     if cfg.get("perf_tag"):

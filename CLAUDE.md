@@ -1,7 +1,7 @@
 # Working on this repo
 
-KaiOS 3.1 (Gecko 84) keyboard replacement for the Nokia 2780 and the BLU B300V. How it works:
-NOTES.md. Per phone: NOKIA-2780.md, BLU-B300V.md. Phone setup and deploy steps:
+KaiOS 3.1 (Gecko 84) keyboard replacement for the Nokia 2780, the BLU B300V and the Iris
+Flip. How it works: NOTES.md. Per phone: NOKIA-2780.md, BLU-B300V.md, IRIS-FLIP.md. Phone setup and deploy steps:
 SETUP.md.
 Settings and prediction rules: README.md.
 
@@ -12,13 +12,21 @@ Settings and prediction rules: README.md.
   `keypad_maps.js`, `imeconnect_sdk.js`, `keypad.json`), and
   `devices/<device>/append/` holds text added to the end of a shared file. A
   file can't be in both `app/` and a device's `keyboard/`: the build stops.
-- Devices: `nokia-2780` (`/dN`, `/rN`) and `blu-b300v` (`/bdN`, `/brN`: the
-  Nokia letter with a `b` in front). The log line `[kbdeploy] build device=…`
+- Devices: `nokia-2780` (`/dN`, `/rN`), `blu-b300v` (`/bdN`, `/brN`: the
+  Nokia letter with a `b` in front) and `iris-flip` (`/idN`, `/irN`: an `i`). The log line `[kbdeploy] build device=…`
   says which build was deployed.
 - **Never deploy a Nokia Gallery, Video, System or Launcher build to the BLU**
   (`/gN`, `/vN`, `/sN`, `/pN`): its stock apps differ. Its stock packages are
   in `vendor/blu-b300v/`, the Nokia's in `vendor/stock/` (`pull_stock.sh`
   picks by model).
+- **Iris Flip** (model `SH3320`): all built and deployed 2026-12-20, starting
+  normally. If web certificates fail, check `adb shell date` first (IRIS-FLIP.md,
+  "The clock can start in 1972").
+  `make build|media|launcher|system DEVICE=iris-flip`; endpoints `/id /ir`
+  keyboard, `/ig /ih` Gallery, `/iv /iw` Video, `/ip /iq` Launcher, `/is /it`
+  System, same log tags as the Nokia's. Contacts and Settings need no patch.
+  Stock packages: `vendor/iris-flip/`. Never mix its apps with another phone's.
+  Details: IRIS-FLIP.md.
 - BLU keyboard: deployed and working (2026-12-19).
 - BLU Gallery: built with the same edits as the Nokia's, from the BLU's own
   stock app. `/bgN` deploy, `/bhN` rollback, log tags `gdeploy`, `grecover`,

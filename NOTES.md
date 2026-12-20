@@ -1,7 +1,7 @@
 # How this works (definitive notes)
 
 This file covers what every phone shares. Things specific to one phone are in
-NOKIA-2780.md and BLU-B300V.md.
+NOKIA-2780.md, BLU-B300V.md and IRIS-FLIP.md.
 
 ## The constraint
 

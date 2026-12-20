@@ -1,0 +1,2 @@
+d4c19571cc5a20eb6bb900fa31c44746de0368be30ccf2db124689bd3c6ede54  application.zip
+f4c09ba83ea6926460ea919f54a944550aa834a5dc7f84a832ca45511a55ce3b  deploy_selfcontained.js
