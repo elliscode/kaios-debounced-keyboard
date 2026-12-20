@@ -2,6 +2,7 @@
 """serve.py — one-file dev server for the keyboard deploy.
 
 Serves:
+  Nokia 2780:
   /d   the self-contained deploy module (zip embedded, cache-busted by path)
   /r   the rollback script (restores the stock keyboard symlink)
   /g   Gallery deploy   (build/deploy_gallery.js,  tools/build_media_apps.py)
@@ -13,7 +14,21 @@ Serves:
   /t   System app rollback (only works while the System app still runs)
   /p   Launcher deploy (quick dial key actions); test on a spare phone first
   /q   Launcher rollback
-  Each also answers with any number after the letter (/d7, /g3, ...), so every
+  BLU B300V (the Nokia letter with a b in front; B works too):
+  /bd  keyboard deploy   (build/blu-b300v/deploy_selfcontained.js)
+  /br  keyboard rollback (same script as /r)
+  /bl  listing of vroot  (same script as /l)
+  /bg  Gallery deploy    (build/blu-b300v/deploy_gallery.js)
+  /bh  Gallery rollback  (build/blu-b300v/recover_gallery.js)
+  /bv  Video deploy      (build/blu-b300v/deploy_video.js)
+  /bw  Video rollback    (build/blu-b300v/recover_video.js)
+  /bs  System app deploy   (build/blu-b300v/deploy_system.js)
+  /bt  System app rollback (only works while the System app still runs)
+  /bp  Launcher deploy     (build/blu-b300v/deploy_launcher.js)
+  /bq  Launcher rollback
+  /bc  Contacts deploy     (build/blu-b300v/deploy_contact.js), BLU only
+  /bk  Contacts rollback
+  Each also answers with any number after the letter (/d7, /bd2, /g3, ...), so every
   import can use a URL the phone has never seen.
   /    anything else from this repo (handy for reading files)
 
@@ -29,7 +44,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 ALIASES = {
-    "/d": "build/deploy_selfcontained.js",
+    "/d": "build/nokia-2780/deploy_selfcontained.js",
     "/r": "deploy/fs_recover.js",
     "/g": "build/deploy_gallery.js",
     "/h": "build/recover_gallery.js",
@@ -40,6 +55,19 @@ ALIASES = {
     "/t": "build/recover_system.js",
     "/p": "build/deploy_launcher.js",
     "/q": "build/recover_launcher.js",
+    "/bd": "build/blu-b300v/deploy_selfcontained.js",
+    "/br": "deploy/fs_recover.js",
+    "/bg": "build/blu-b300v/deploy_gallery.js",
+    "/bh": "build/blu-b300v/recover_gallery.js",
+    "/bv": "build/blu-b300v/deploy_video.js",
+    "/bw": "build/blu-b300v/recover_video.js",
+    "/bs": "build/blu-b300v/deploy_system.js",
+    "/bt": "build/blu-b300v/recover_system.js",
+    "/bp": "build/blu-b300v/deploy_launcher.js",
+    "/bq": "build/blu-b300v/recover_launcher.js",
+    "/bc": "build/blu-b300v/deploy_contact.js",
+    "/bk": "build/blu-b300v/recover_contact.js",
+    "/bl": "deploy/vroot_list.js",
 }
 
 
@@ -56,12 +84,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0]
-        target = ALIASES.get(path)
-        if not target:
-            # Numbered aliases: /d2, /g3, ... (avoid any cached module URL).
-            m = re.match(r"^/([a-z])\d+$", path)
-            if m:
-                target = ALIASES.get("/" + m.group(1))
+        # Numbered aliases: /d2, /bd2, /g3, ... (avoid any cached module URL).
+        m = re.match(r"^/([bB]?)([a-z])\d*$", path)
+        target = ALIASES.get("/" + m.group(1).lower() + m.group(2)) if m else None
         if target:
             try:
                 with open(os.path.join(ROOT, target), "rb") as f:
@@ -91,10 +116,11 @@ def main():
     httpd = ThreadingHTTPServer((args.bind, args.port), Handler)
     host = args.bind if args.bind != "0.0.0.0" else "<your-LAN-IP>"
     print(f"serving {ROOT}", flush=True)
-    print(f"deploy:   javascript:import('http://{host}:{args.port}/d')", flush=True)
-    print(f"rollback: javascript:import('http://{host}:{args.port}/r')", flush=True)
-    print("gallery:  /gN deploy, /hN rollback   video: /vN deploy, /wN rollback", flush=True)
-    print("launcher: /pN deploy, /qN rollback", flush=True)
+    for name, b in (("Nokia 2780", ""), ("BLU B300V", "b")):
+        print(f"{name}: deploy   javascript:import('http://{host}:{args.port}/{b}d1')", flush=True)
+        print(f"{name}: rollback javascript:import('http://{host}:{args.port}/{b}r1')", flush=True)
+    print("deploy/rollback: gallery /gN /hN, video /vN /wN, launcher /pN /qN, system /sN /tN", flush=True)
+    print("BLU: the same with a b in front (/bgN, ...)", flush=True)
     httpd.serve_forever()
 
 

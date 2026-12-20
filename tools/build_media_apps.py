@@ -2,6 +2,12 @@
 """build_media_apps.py — build patched stock app packages (Gallery, Video,
 System, Launcher) and their deploy + rollback modules.
 
+For the BLU B300V (--device blu-b300v) the input is
+vendor/blu-b300v/<app>/ and the output build/blu-b300v/<app>/,
+build/blu-b300v/deploy_<app>.js (/bgN, /bvN, /bsN, /bpN) and
+recover_<app>.js (/bhN, /bwN, /btN, /bqN).
+
+Nokia 2780 (default):
 Input:  vendor/stock/<app>/application.zip + manifest.webmanifest
         vendor/stock/shared/application.zip (for js/utils/media/mediadb.js)
         (from tools/pull_stock.sh; KaiOS's code, not committed)
@@ -14,9 +20,11 @@ Output: build/<app>/application.zip     patched + META-INF shim
 Each edit is an exact string replacement that must match exactly once, so a
 different stock build fails loudly instead of being patched in the wrong place.
 
-Usage: python3 tools/build_media_apps.py [gallery] [video] [system] [launcher]
-(no arguments: gallery and video; system and launcher only when named)
+Usage: python3 tools/build_media_apps.py [--device DEVICE] [app ...]
+(no apps named: gallery and video; system and launcher only
+when named)
 """
+import argparse
 import hashlib
 import json
 import os
@@ -315,6 +323,202 @@ APPS = {
     },
 }
 
+# BLU B300V. Its Video app comes from KaiStore as well as from /system: an
+# automatic update (3.2.16) replaced the factory 3.2.8 and added an "Explore
+# top online picks" page (YouTube searches) on the left soft key, plus KaiAds
+# full-screen and banner ads. We build from the factory 3.2.8, which doesn't
+# have that page (its left soft key records a video), and take out its ad calls.
+def without(edits, *starts):
+    """edits minus the ones whose old text begins with one of starts (each must
+    match exactly one edit)."""
+    for start in starts:
+        hits = [e for e in edits if e[1].startswith(start)]
+        if len(hits) != 1:
+            sys.exit(f"without(): {len(hits)} edits start with {start!r} (expected 1)")
+        edits = [e for e in edits if e is not hits[0]]
+    return edits
+
+
+BLU_APPS = {
+    # Same edits as the Nokia's: the patched parts of both stock apps are equal.
+    # (The BLU's own changes are elsewhere: storage-full prompt, deleting photos.)
+    "gallery": APPS["gallery"],
+    "video": {
+        "perf_tag": "vperf",
+        "deploy_tag": "vdeploy",
+        "recover_tag": "vrecover",
+        "perf_into": "js/db.js",
+        # Manifests (all languages): no update URL, no ads SDK. KaiStore offers
+        # an update when the saved update manifest (cached.localhost/video/
+        # update.webmanifest, 3.2.16) has a higher version than this.
+        "manifest_drop": ["updateURL", "dependencies"],
+        "manifest_version": "3.2.16",
+        # Not shipped: the ad loader, and files the app never loads.
+        "remove": ["js/ads/kaiads.v5.min.js", "fullscreen_backkey.txt",
+                   "app-manifest-stage-dev.json", "app-manifest-test-dev.json"],
+        # video.js and navigation_map.js read fullscreenAd.isEnabled /
+        # isDisplaying, so the object stays, without the ad request.
+        "replace": {
+            "js/ads/fullscreen.js":
+                "// [patched] full-screen ads removed; video.js and navigation_map.js read this object.\n"
+                "const fullscreenAd = { isEnabled: false, isDisplaying: false, show() {} };\n",
+        },
+        "edits": [
+            ("index.html",
+             '    <script defer="" src="js/ads/kaiads.v5.min.js"></script>\n', ''),
+            # Banner ad in the list: never requested.
+            ("js/thumbnail_list.js",
+             "ThumbnailList.prototype.getBannerAd = function() {\n",
+             "ThumbnailList.prototype.getBannerAd = function() {\n  return; // [patched] no banner ads\n"),
+            # The rest: the same fixes as the Nokia's video entry above, on
+            # this app's unminified source.
+            ("js/video.js",
+             "'http://shared.localhost/js/utils/media/mediadb.js'",
+             "'js/mediadb.js'"),
+            ("js/db.js",
+             "    videoMediaDB.videodb = new MediaDB('videos', null);\n",
+             "    // [patched] scan after the list is loaded (15 s at the latest)\n"
+             "    videoMediaDB.videodb = new MediaDB('videos', null, { autoscan: false });\n"
+             "    setTimeout(() => videoMediaDB.scanWhenReady(), 15000);\n"),
+            ("js/db.js",
+             "  stopEnumerate() {\n",
+             """  // [patched]
+  scanWhenReady() {
+    if (videoMediaDB.scanStarted) {
+      return;
+    }
+    videoMediaDB.scanStarted = true;
+    const db = videoMediaDB.videodb;
+    if (db.state === MediaDB.READY) {
+      db.scan();
+      return;
+    }
+    const onReady = () => {
+      db.removeEventListener('ready', onReady);
+      db.scan();
+    };
+    db.addEventListener('ready', onReady);
+  },
+
+  // [patched] rescan on return to the screen only after a while
+  maybeRescan() {
+    if (videoMediaDB.scanStarted &&
+      Date.now() - (videoMediaDB.lastScanEnd || 0) > %d) {
+      videoMediaDB.videodb.scan();
+    }
+  },
+
+  stopEnumerate() {
+    videoMediaDB.scanWhenReady();
+""" % RESCAN_MS),
+            ("js/db.js",
+             "videoMediaDB.videodb.scan(this);",
+             "videoMediaDB.maybeRescan();"),
+            ("js/db.js",
+             "    videoMediaDB.videodb.onscanend = () => {\n",
+             "    videoMediaDB.videodb.onscanend = () => {\n"
+             "      videoMediaDB.lastScanEnd = Date.now(); // [patched]\n"),
+            ("js/db.js", "ENUMERATE_INTERVAL: 1000,", "ENUMERATE_INTERVAL: 0,"),
+            ("js/db.js",
+             """        videoMediaDB.videodb.addEventListener(
+          'ready',
+          videoMediaDB.startOthersEnumerate()
+        );
+""",
+             """        // [patched] pass a function, and run it once
+        const onReady = () => {
+          videoMediaDB.videodb.removeEventListener('ready', onReady);
+          videoMediaDB.startOthersEnumerate();
+        };
+        videoMediaDB.videodb.addEventListener('ready', onReady);
+"""),
+        ],
+    },
+    # Contacts: the BLU's app shows phone contacts only and leaves out two menu
+    # entries the Nokia's has; the screens behind them are still in the app.
+    # Both edits put back the Nokia's code. The default stays "Phone only", as
+    # on the Nokia: Options > Settings > Memory changes it.
+    "contact": {
+        "deploy_tag": "cdeploy",
+        "recover_tag": "crecover",
+        "edits": [
+            # Settings: the Memory row (Phone only / SIM only / Phone or SIM).
+            ("dist/17.js",
+             's.default.createElement("div",{className:"body"},s.default.createElement(E.default,{primaryId:"sort-contacts",',
+             's.default.createElement("div",{className:"body"},s.default.createElement(E.default,{primaryId:"memory",secondaryId:this.state.memory,"data-action-type":"memory",disabled:o}),s.default.createElement(E.default,{primaryId:"sort-contacts",'),
+            # Options menu: Move contacts / Copy contacts, when a SIM is in.
+            ("dist/bundle.js",
+             'key:"optionsForContacts",value:function(e){var t=[];',
+             'key:"optionsForContacts",value:function(e){var r=this,t=[];'),
+            ("dist/bundle.js",
+             'navigator.b2g.iccManager&&navigator.b2g.iccManager.iccIds&&navigator.b2g.iccManager.iccIds.length,t}',
+             'navigator.b2g.iccManager&&navigator.b2g.iccManager.iccIds&&navigator.b2g.iccManager.iccIds.length>0&&(t.push({id:"move-contacts",callback:function(){r.migrateContacts("move")}}),t.push({id:"copy-contacts",callback:function(){r.migrateContacts("copy")}})),t}'),
+        ],
+    },
+    # The Nokia's System edits, minus the outside screen wallpaper (the BLU's
+    # stock code already listens for it), and with three rewritten for this
+    # bundle's variable names. Same warning: if System doesn't start, the way
+    # back is a factory reset.
+    "system": {
+        "deploy_tag": "sdeploy",
+        "recover_tag": "srecover",
+        "prepend": APPS["system"]["prepend"],
+        "edits": without(
+            APPS["system"]["edits"],
+            '{key:"componentDidMount",value:function(){var e;"BroadcastChannel"in window',
+            "for(let e=0;e<n.length-i;e++)t.push(",
+            'this.on("opened",',
+            "onKeyDown(e){var t=!1,i=") + [
+            # Top Sites picker: when every slot is taken, offer a new row of 3.
+            ("dist/app.bundle.js",
+             'for(let e=0;e<i.length-n;e++)t.push({type:i[e]?"normal":"empty",num:this.GRID_ROW_ITEMS+t.length+1,pinNum:e,icon:i[e]?i[e].tile:"",data:i[e]});e(t)',
+             'for(let e=0;e<i.length-n;e++)t.push({type:i[e]?"normal":"empty",num:this.GRID_ROW_ITEMS+t.length+1,pinNum:e,icon:i[e]?i[e].tile:"",data:i[e]});'
+             'if(!t.some(x=>"empty"===x.type)&&i.length<60)for(let k=0,b=i.length-n;k<this.GRID_ROW_ITEMS;k++)t.push({type:"empty",num:this.GRID_ROW_ITEMS+t.length+1,pinNum:b+k,icon:"",data:null});e(t)'),
+            # Notices: soft keys ignored for 500 ms after the panel opens.
+            ("dist/app.bundle.js",
+             'this.on("opened",()=>{this.periodicallyUpdateTimestamps(),',
+             'this.on("opened",()=>{this.__nvOpenedAt=Date.now(),this.periodicallyUpdateTimestamps(),'),
+            ("dist/app.bundle.js",
+             'onKeyDown(e){var t=!1,n=document.activeElement.dataset.notificationId;switch(e.key){',
+             'onKeyDown(e){var t=!1,n=document.activeElement.dataset.notificationId;if(("SoftLeft"===e.key||"SoftRight"===e.key)&&Date.now()-(this.__nvOpenedAt||0)<500)return e.stopPropagation(),void e.preventDefault();switch(e.key){'),
+        ],
+    },
+    # Side key and home screen arrows. media/helpkey_blu.js says how the BLU's
+    # side key differs. No flashlight action: this Launcher lacks the permission.
+    "launcher": {
+        "deploy_tag": "ldeploy",
+        "recover_tag": "lrecover",
+        # The last one ends up first in the file.
+        "prepend": [
+            ("dist/app.bundle.js", "media/helpkey_blu.js"),
+            ("dist/app.bundle.js", "media/helpkey.js"),
+        ],
+        "edits": [
+            # 3 presses: stock added a watcher per key press, so its dialog was
+            # requested several times. Add it once.
+            ("dist/app.bundle.js",
+             'case"Camera":SettingsObserver.observe("quickdialmode.camera.keypress"',
+             'case"Camera":if(t.__qdWatched)break;t.__qdWatched=!0;SettingsObserver.observe("quickdialmode.camera.keypress"'),
+            ("dist/app.bundle.js",
+             '"triplepress"===e&&SettingsObserver.getValue("quickdialmode.enabled")',
+             '"triplepress"===e&&!(window.__helpKeyTriple&&window.__helpKeyTriple())&&SettingsObserver.getValue("quickdialmode.enabled")'),
+            # Arrow keys on the home screen: MainView.onKeyDown (e = event).
+            # Stock Up opens myportal.tracfone.com, Right opens Contacts.
+            ("dist/app.bundle.js",
+             'if(!T.customEvtentKey(t,r,M.default)){switch(t){case"ArrowLeft":',
+             'if(!(window.__homeKey&&window.__homeKey(e,function(){g.default.query("Sidemenu.itemCount")>0&&g.default.request("openSheet","sidemenu")}))&&!T.customEvtentKey(t,r,M.default)){switch(t){case"ArrowLeft":'),
+        ],
+    },
+}
+
+# Per device: app table, stock packages, output directory, default apps.
+DEVICES = {
+    "nokia-2780": (APPS, os.path.join(ROOT, "vendor", "stock"),
+                   os.path.join(ROOT, "build"), ["gallery", "video"]),
+    "blu-b300v": (BLU_APPS, os.path.join(ROOT, "vendor", "blu-b300v"),
+                  os.path.join(ROOT, "build", "blu-b300v"), ["gallery", "video"]),
+}
+
 
 def prepend_after_use_strict(src, code):
     """Insert code after a leading "use strict" directive, if any, so the
@@ -335,8 +539,8 @@ def apply_edits(work, edits):
         open(p, "w", encoding="utf-8").write(s.replace(old, new))
 
 
-def add_mediadb(work, app):
-    shared_zip = os.path.join(ROOT, "vendor", "stock", "shared", "application.zip")
+def add_mediadb(work, app, vendor):
+    shared_zip = os.path.join(vendor, "shared", "application.zip")
     if not os.path.exists(shared_zip):
         sys.exit(f"missing {shared_zip}: run tools/pull_stock.sh first")
     if os.path.exists(os.path.join(work, "js", "mediadb.js")):
@@ -346,16 +550,17 @@ def add_mediadb(work, app):
     apply_edits(work, MEDIADB_EDITS)
 
 
-def build(app):
-    cfg = APPS[app]
-    stock = os.path.join(ROOT, "vendor", "stock", app)
+def build(app, device):
+    table, vendor, build_dir, _ = DEVICES[device]
+    cfg = table[app]
+    stock = os.path.join(vendor, app)
     stock_zip = os.path.join(stock, "application.zip")
     stock_man = os.path.join(stock, "manifest.webmanifest")
     if not os.path.exists(stock_zip):
         sys.exit(f"missing {stock_zip}: run tools/pull_stock.sh first")
 
-    out = os.path.join(ROOT, "build", app)
-    work = os.path.join(ROOT, "build", f".work-{app}")
+    out = os.path.join(build_dir, app)
+    work = os.path.join(ROOT, "build", f".work-{device}-{app}")
     shutil.rmtree(out, ignore_errors=True)
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(out)
@@ -363,6 +568,14 @@ def build(app):
         if any(n.startswith("META-INF/") for n in z.namelist()):
             sys.exit(f"{stock_zip} already has META-INF/; unexpected for a preloaded app")
         z.extractall(work)
+
+    # 0. Files left out or replaced whole.
+    for rel in cfg.get("remove", []):
+        os.remove(os.path.join(work, rel))
+    for rel, text in cfg.get("replace", {}).items():
+        if not os.path.exists(os.path.join(work, rel)):
+            sys.exit(f"{rel} isn't in {stock_zip}")
+        open(os.path.join(work, rel), "w", encoding="utf-8").write(text)
 
     # 1. Timing logger (gallery / video only).
     if cfg.get("perf_tag"):
@@ -380,11 +593,12 @@ def build(app):
 
     # 3. Our MediaDB copy (gallery / video only), then the code edits.
     if cfg.get("perf_tag"):
-        add_mediadb(work, app)
+        add_mediadb(work, app, vendor)
     apply_edits(work, cfg["edits"])
 
     # 4. Every patched .js file must still parse.
-    touched = {rel for rel, _ in cfg.get("prepend", [])} | {rel for rel, _, _ in cfg["edits"]}
+    touched = ({rel for rel, _ in cfg.get("prepend", [])} | {rel for rel, _, _ in cfg["edits"]}
+               | set(cfg.get("replace", {})))
     for rel in sorted(touched):
         if rel.endswith(".js") and shutil.which("node"):
             r = subprocess.run(["node", "--check", os.path.join(work, rel)],
@@ -397,6 +611,19 @@ def build(app):
     m = json.load(open(man_path, encoding="utf-8"))
     m.setdefault("b2g_features", {})["origin"] = app
     json.dump(m, open(man_path, "w", encoding="utf-8"), separators=(",", ":"))
+    # api-daemon answers /manifest.webmanifest with the manifest.<lang>.webmanifest
+    # that matches Accept-Language, so every language copy gets the same changes.
+    if "manifest_drop" in cfg or "manifest_version" in cfg:
+        for name in sorted(os.listdir(work)):
+            if not (name.startswith("manifest.") and name.endswith(".webmanifest")):
+                continue
+            path = os.path.join(work, name)
+            lm = json.load(open(path, encoding="utf-8"))
+            for key in cfg.get("manifest_drop", []):
+                lm["b2g_features"].pop(key, None)
+            if cfg.get("manifest_version"):
+                lm["b2g_features"]["version"] = cfg["manifest_version"]
+            json.dump(lm, open(path, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 
     # 6. Zip (stable order, no extra attrs) + META-INF shim.
     plain = os.path.join(out, "application.plain.zip")
@@ -414,14 +641,16 @@ def build(app):
     subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "add_meta_inf.py"),
                     plain, REF, signed], check=True, stdout=subprocess.DEVNULL)
     os.remove(plain)
-    # The vroot copy of the manifest stays the stock one.
-    shutil.copyfile(stock_man, os.path.join(out, "manifest.webmanifest"))
+    # The vroot copy of the manifest stays the stock one, unless we change it
+    # (BLU Video, whose /system directory has none).
+    changed = "manifest_drop" in cfg or "manifest_version" in cfg
+    shutil.copyfile(man_path if changed else stock_man, os.path.join(out, "manifest.webmanifest"))
     shutil.rmtree(work)
 
     # 7. Deploy + rollback modules.
-    deploy_js = os.path.join(ROOT, "build", f"deploy_{app}.js")
+    deploy_js = os.path.join(build_dir, f"deploy_{app}.js")
     subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "build_selfcontained_deploy.py"),
-                    "--app", app, "--zip", signed,
+                    "--device", device, "--app", app, "--zip", signed,
                     "--manifest", os.path.join(out, "manifest.webmanifest"),
                     "--out", deploy_js, "--tag", cfg["deploy_tag"]],
                    check=True, stdout=subprocess.DEVNULL)
@@ -431,7 +660,7 @@ def build(app):
         if rec.count(old) != 1:
             sys.exit(f"fs_recover.js: expected one {old!r}")
         rec = rec.replace(old, new)
-    recover_js = os.path.join(ROOT, "build", f"recover_{app}.js")
+    recover_js = os.path.join(build_dir, f"recover_{app}.js")
     open(recover_js, "w", encoding="utf-8").write(rec)
 
     size = os.path.getsize(signed)
@@ -442,11 +671,15 @@ def build(app):
 
 
 def main():
-    apps = sys.argv[1:] or ["gallery", "video"]
-    for a in apps:
-        if a not in APPS:
-            sys.exit(f"unknown app {a!r}; known: {', '.join(APPS)}")
-        build(a)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--device", default="nokia-2780", choices=sorted(DEVICES))
+    ap.add_argument("apps", nargs="*")
+    args = ap.parse_args()
+    table, _, _, default = DEVICES[args.device]
+    for a in args.apps or default:
+        if a not in table:
+            sys.exit(f"unknown app {a!r} for {args.device}; known: {', '.join(table)}")
+        build(a, args.device)
 
 
 if __name__ == "__main__":

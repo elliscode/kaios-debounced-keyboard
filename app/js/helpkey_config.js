@@ -1,6 +1,6 @@
 /**
  * helpkey_config.js: the "Quick dial key", "Home screen keys" and "Side menu"
- * sections of config.html.
+ * sections of config.html, and "Browser start page".
  *
  * Writes the system settings helpkey.action.{single,double,triple,long} and
  * homekey.action.{up,down,left,right} that the patched Launcher
@@ -10,6 +10,10 @@
  * Arrows only: "sidemenu", and "quicksettings" (run by the patched System app,
  * media/homekey_system.js).
  * See HELPKEY.md.
+ *
+ * Browser start page: writes browser.homepage.url, which the stock System app
+ * reads when it starts (no patch). Empty = the browser's pinned sites page.
+ * The BLU ships with https://www.google.com/.
  *
  * Side menu: writes home.customization.sidemenu, a setting the stock Launcher
  * reads when it starts (so a reboot is needed; no patch). It's a list of
@@ -23,6 +27,7 @@
   "use strict";
 
   var OTHER = "__other__";
+  var DEVICE = window.KbdDevice; // js/device_info.js, one per phone (devices/)
   var ready = false;
 
   function addOption(select, value, label) {
@@ -68,7 +73,7 @@
       while (s.firstChild) s.removeChild(s.firstChild);
       addOption(s, "default", "Default (stock)");
       addOption(s, "none", "No action");
-      addOption(s, "flashlight", "Flashlight on/off");
+      if (DEVICE.flashlight) addOption(s, "flashlight", "Flashlight on/off");
       extra.forEach(function (x) { addOption(s, x[0], x[1]); });
       apps.forEach(function (a) { addOption(s, "app:" + a.manifestUrl, "Open " + a.name); });
       var known = Array.prototype.some.call(s.options, function (o) { return o.value === value; });
@@ -156,14 +161,7 @@
 
   // ------------------------------------------------ side menu (5 apps)
   var SIDE_SETTING = "home.customization.sidemenu";
-  // The stock list (firstCarouselApps in the Launcher), in order.
-  var SIDE_STOCK = [
-    { name: "Contacts", manifestUrl: "http://contact.localhost/manifest.webmanifest" },
-    { name: "Maps", manifestUrl: "http://cached.localhost/maps/manifest.webmanifest" },
-    { name: "Search", manifestUrl: "http://googlesearch.localhost/manifest.webmanifest" },
-    { name: "YouTube", manifestUrl: "http://youtube.localhost/manifest.webmanifest" },
-    { name: "Settings", manifestUrl: "http://settings.localhost/manifest.webmanifest" }
-  ];
+  var SIDE_STOCK = DEVICE.sideMenu; // the phone's own list, always 5
   // A built-in Launcher item, so it isn't in helpkey.apps.
   var BROWSER = { name: "Browser", manifestUrl: "http://search.localhost/manifest.webmanifest" };
 
@@ -254,14 +252,84 @@
     return { load: load, setStatus: setStatus };
   }
 
+  // ------------------------------------------------ browser start page
+  function makeBrowserHome() {
+    var SETTING = "browser.homepage.url";
+    var statusEl = document.getElementById("bh-status");
+    var page = document.getElementById("bh-page");
+    var url = document.getElementById("bh-page-url");
+
+    function setStatus(text, isError) {
+      statusEl.textContent = text;
+      statusEl.className = "status" + (isError ? " error" : "");
+    }
+
+    function showUrl() { url.parentNode.style.display = page.value === OTHER ? "" : "none"; }
+
+    function fill(v) {
+      page.value = v ? OTHER : "pinned";
+      url.value = v || "";
+      showUrl();
+    }
+
+    function load() {
+      if (!ready) return Promise.resolve();
+      setStatus("Reading settings…");
+      return get(SETTING).then(function (v) {
+        fill(typeof v === "string" ? v : "");
+        setStatus("Loaded.");
+      }).catch(function (e) {
+        setStatus("Couldn't read settings: " + (e && (e.message || e)), true);
+      });
+    }
+
+    function save() {
+      if (!ready) { setStatus("The settings service isn't connected yet.", true); return; }
+      var value = page.value === OTHER ? url.value.trim() : "";
+      if (page.value === OTHER && !/^https?:\/\/\S+$/.test(value)) {
+        setStatus("Not saved: enter a full address, like https://example.com", true);
+        return;
+      }
+      setStatus("Saving…");
+      Promise.resolve(window.SettingsObserver.setValue([{ name: SETTING, value: value }])).then(function () {
+        return get(SETTING);
+      }).then(function (back) {
+        if ((back || "") === value) setStatus("Saved. Reboot the phone to use it.");
+        else setStatus("Saved, but reading it back gave a different value.", true);
+      }).catch(function (e) {
+        setStatus("Save failed: " + (e && (e.message || e)), true);
+      });
+    }
+
+    addOption(page, "pinned", "Pinned sites");
+    addOption(page, OTHER, "Web page (enter address)…");
+    fill("");
+    page.addEventListener("change", showUrl);
+    document.getElementById("bh-save").addEventListener("click", save);
+    document.getElementById("bh-reload").addEventListener("click", load);
+
+    return { load: load, setStatus: setStatus };
+  }
+
+  // Texts that differ per phone.
+  function describeDevice() {
+    document.getElementById("hk-sos").textContent = DEVICE.sosHint;
+    document.getElementById("sm-hint").textContent = DEVICE.sideHint;
+    Object.keys(DEVICE.arrows).forEach(function (p) {
+      document.getElementById("ak-" + p + "-label").textContent += " (stock: " + DEVICE.arrows[p] + ")";
+    });
+  }
+
   function start() {
+    describeDevice();
     var sections = [
       makeSection("hk", "helpkey.action.", ["single", "double", "triple", "long"], []),
       makeSection("ak", "homekey.action.", ["up", "down", "left", "right"], [
         ["quicksettings", "Open quick settings"],
         ["sidemenu", "Open side menu"]
       ]),
-      makeSideMenu()
+      makeSideMenu(),
+      makeBrowserHome()
     ];
     function setStatus(text, isError) {
       sections.forEach(function (s) { s.setStatus(text, isError); });

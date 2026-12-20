@@ -253,4 +253,66 @@ await test("system: quicksettings moves to another arrow, and a remapped Down do
   assert.equal(t.key("ArrowDown"), "ArrowDown");
 });
 
+// ------------------------------------------------ BLU B300V side key
+const BLU = readFileSync(new URL("../media/helpkey_blu.js", import.meta.url), "utf8");
+const PRESSED = "accessibilitymode.helpkey.pressed", TRIPLE = "quickdialmode.camera.keypress";
+function loadBlu(stored, unread = []) {
+  const obs = {}, opened = [], clock = { now: 1000000 };
+  const ctx = {
+    window: { open: (u) => opened.push(u) }, navigator: {}, console: { log() {} },
+    setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
+    Date: { now: () => clock.now },
+    SettingsObserver: { observe(name, def, cb, only) {
+      (obs[name] = obs[name] || []).push(cb);
+      if (!only && !unread.includes(name)) cb(name in stored ? stored[name] : def, name);
+    } },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(SRC + BLU, ctx);
+  return { opened, obs, clock, window: ctx.window, set: (name, v) => obs[name].forEach((f) => f(v, name)) };
+}
+const ACTIONS = { "helpkey.action.single": "app:http://one.localhost/m", "helpkey.action.double": "app:http://two.localhost/m",
+  "helpkey.action.triple": "app:http://three.localhost/m", "helpkey.action.long": "app:http://long.localhost/m" };
+const ALL_PRESSES = ["onepressed_true", "dblpressed", "longpressed"];
+
+await test("blu: 1 press, 2 presses and long press run once each; other values don't", () => {
+  const t = loadBlu(ACTIONS);
+  assert.deepEqual(t.opened, []);
+  for (const v of [...ALL_PRESSES, "onepressed_false", "nolongpressed", "", undefined]) t.set(PRESSED, v);
+  assert.deepEqual(t.opened, ["http://one.localhost/m", "http://two.localhost/m", "http://long.localhost/m"]);
+});
+
+await test("blu: SOS on, or not read yet, leaves those presses to the stock code", () => {
+  const on = { ...ACTIONS, "accessibilitymode.enabled": true, "iceinformation.soscallon": true };
+  for (const t of [loadBlu(on), loadBlu(ACTIONS, ["iceinformation.soscallon"]), loadBlu(ACTIONS, ["accessibilitymode.enabled"])]) {
+    ALL_PRESSES.forEach((v) => t.set(PRESSED, v));
+    assert.deepEqual(t.opened, []);
+  }
+  const t = loadBlu(on);
+  t.set("iceinformation.soscallon", false);
+  t.set(PRESSED, "dblpressed");
+  assert.equal(t.opened.length, 1);
+});
+
+await test("blu: a triple press runs once however many watchers ask, and again next time", () => {
+  const t = loadBlu(ACTIONS);
+  const stock = () => { for (let i = 0; i < 9; i++) assert.equal(t.window.__helpKeyTriple(), true); };
+  t.set(TRIPLE, "triplepress"); stock();
+  t.set(TRIPLE, "noqdpress");
+  assert.equal(t.opened.length, 1);
+  t.clock.now += 1500;
+  stock(); t.set(TRIPLE, "triplepress");
+  assert.equal(t.opened.length, 2);
+});
+
+await test("blu: triple on default, or without helpkey.js, leaves quick dial to the stock code", () => {
+  const t = loadBlu({});
+  assert.equal(t.window.__helpKeyTriple(), false);
+  assert.equal(t.window.__helpKeyTriple(), false);
+  const ctx = { window: {} };
+  vm.createContext(ctx);
+  vm.runInContext(BLU, ctx);   // no SettingsObserver, no __helpKey
+  assert.equal(ctx.window.__helpKeyTriple(), false);
+});
+
 console.log(`test_helpkey: ${n} tests passed`);

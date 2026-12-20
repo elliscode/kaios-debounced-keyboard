@@ -1,4 +1,4 @@
-# KaiOS keyboard debounce (Nokia 2780)
+# KaiOS keyboard debounce (Nokia 2780, BLU B300V)
 
 > This repo is for KaiOS 3. If you have a KaiOS 4 device, please go to the
 > `kaios4-debounced-keyboard` repo.
@@ -12,10 +12,12 @@ patched build is live.
 
 ## What this repo contains
 
-- `app/` — patched keyboard source (stock app + `js/debounce*.js` +
-  `js/predict*.js` + `config.html`).
-- `build/deploy/application.zip` — signed package (OStore-style signature block).
-- `build/deploy_selfcontained.js` — deploy module with the package embedded, so
+- `app/` — keyboard source shared by every phone (`js/debounce*.js`,
+  `js/predict*.js`, `config.html`, and the stock files that don't differ).
+- `devices/<device>/` — the stock files that differ per phone: `nokia-2780` and
+  `blu-b300v`.
+- `build/<device>/application.zip` — signed package (OStore-style signature block).
+- `build/<device>/deploy_selfcontained.js` — deploy module with the package embedded, so
   the phone needs no XHR (the System page's CSP blocks it).
 - `deploy/fs_recover.js` — rollback to the stock keyboard.
 - `tools/` — build, packaging, signing, and the dev server.
@@ -82,7 +84,9 @@ And on the phone (loader must be redone after the reboot):
    ```
 3. Reboot. Pink bar = patched keyboard live.
 
-Full details: SETUP.md. After editing anything under `app/`, run
+On a BLU B300V, use `/bd` instead of `/d`.
+
+Full details: SETUP.md. After editing anything under `app/` or `devices/`, run
 `make build` and redeploy with a fresh `/d2`, `/d3`, … (see
 SETUP.md → Changing the code).
 

@@ -17,6 +17,7 @@
   <script defer src="http://shared.localhost/js/session/task_scheduler.js"></script>
   <script defer src="http://shared.localhost/js/session/lib_session.js"></script>
   <script defer src="http://shared.localhost/js/session/settings/settings_observer.js"></script>
+  <script defer src="js/device_info.js"></script>
   <script defer src="js/helpkey_config.js"></script>
   <style>
     :root { color-scheme: dark; }
@@ -135,7 +136,7 @@
 
   <h2>Quick dial key</h2>
   <p class="hint">The key on the side of the phone. Needs the patched home screen
-    (Launcher, <code>/pN</code>). Saved in the phone's system settings; applies on the
+    (Launcher, <code>/pN</code>; BLU: <code>/bpN</code>). Saved in the phone's system settings; applies on the
     next press. Default = what the phone does without the patch.</p>
   <div class="stack">
     <label for="hk-single">1 press (lid open only; runs 0.6 s after the press)</label>
@@ -155,7 +156,7 @@
     <div><label for="hk-long-url">App manifest URL or web page</label>
       <input id="hk-long-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
   </div>
-  <p class="hint">If SOS is turned on, 2 presses and long press always start SOS.</p>
+  <p class="hint" id="hk-sos"></p>
   <div class="buttons">
     <button id="hk-save" type="button">Save</button>
     <button id="hk-reload" type="button">Reload</button>
@@ -165,23 +166,23 @@
 
   <h2>Home screen keys</h2>
   <p class="hint">What the arrow keys do on the home screen. Needs the patched home
-    screen (Launcher, <code>/pN</code>). "Open quick settings", and stopping Down from
-    opening it, also need the patched System app (<code>/sN</code>). Applies on the
+    screen (Launcher, <code>/pN</code>; BLU: <code>/bpN</code>). "Open quick settings", and stopping Down from
+    opening it, also need the patched System app (<code>/sN</code>; BLU: <code>/bsN</code>). Applies on the
     next press.</p>
   <div class="stack">
-    <label for="ak-up">Up (stock: flashlight on/off)</label>
+    <label for="ak-up" id="ak-up-label">Up</label>
     <select id="ak-up"></select>
     <div><label for="ak-up-url">App manifest URL or web page</label>
       <input id="ak-up-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
-    <label for="ak-down">Down (stock: quick settings)</label>
+    <label for="ak-down" id="ak-down-label">Down</label>
     <select id="ak-down"></select>
     <div><label for="ak-down-url">App manifest URL or web page</label>
       <input id="ak-down-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
-    <label for="ak-left">Left (stock: side menu)</label>
+    <label for="ak-left" id="ak-left-label">Left</label>
     <select id="ak-left"></select>
     <div><label for="ak-left-url">App manifest URL or web page</label>
       <input id="ak-left-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
-    <label for="ak-right">Right (stock: Contacts)</label>
+    <label for="ak-right" id="ak-right-label">Right</label>
     <select id="ak-right"></select>
     <div><label for="ak-right-url">App manifest URL or web page</label>
       <input id="ak-right-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
@@ -195,7 +196,7 @@
 
   <h2>Side menu</h2>
   <p class="hint">The five apps in the home screen's side menu, top to bottom. Always
-    five, each one different. Applies after a reboot.</p>
+    five, each one different. Applies after a reboot. <span id="sm-hint"></span></p>
   <div class="stack">
     <label for="sm-1">Slot 1</label>
     <select id="sm-1"></select>
@@ -214,6 +215,21 @@
     <button id="sm-defaults" type="button">Stock list</button>
   </div>
   <div id="sm-status" class="status">Loading…</div>
+
+  <h2>Browser start page</h2>
+  <p class="hint">What the browser opens with. "Pinned sites" is its own page of
+    top sites. Applies after a reboot.</p>
+  <div class="stack">
+    <label for="bh-page">Start page</label>
+    <select id="bh-page"></select>
+    <div><label for="bh-page-url">Web page address</label>
+      <input id="bh-page-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"></div>
+  </div>
+  <div class="buttons">
+    <button id="bh-save" type="button">Save</button>
+    <button id="bh-reload" type="button">Reload</button>
+  </div>
+  <div id="bh-status" class="status">Loading…</div>
 
   <h2>Prediction rules</h2>
   <p class="hint">Predictive (T9) mode only. Reorders TouchPal's word list for a digit

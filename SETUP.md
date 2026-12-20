@@ -1,4 +1,9 @@
-# Setup — one new Nokia 2780 at a time
+# Setup — one new phone at a time
+
+Written for the Nokia 2780. The BLU B300V uses the same steps with a `b` in
+front of the endpoint: `/bd` (or `/bd2`, `/bd3`, …) to deploy and `/br` to roll
+back. The BLU's Video app (no ads, no "online picks" page) is `/bv`, rollback
+`/bw`; its Gallery is `/bg`, rollback `/bh`. Don't deploy the Nokia's Gallery, Video, System or Launcher builds to it.
 
 This is the exact path that works. The two non-obvious rules:
 
@@ -9,7 +14,7 @@ This is the exact path that works. The two non-obvious rules:
 
 ## 0. Prerequisites
 
-- Nokia 2780 (KaiOS 3.1), USB **data** cable.
+- Nokia 2780 or BLU B300V (KaiOS 3.1), USB **data** cable.
 - Mac with Python 3 and `adb` (`zip` and `shasum` ship with macOS).
 - This repo:
   ```sh
@@ -104,7 +109,8 @@ javascript:import('http://127.0.0.1:8088/d')
 
 Watch:
 
-- Mac server: `… /d -> build/deploy_selfcontained.js`
+- Mac server: `… /d -> build/nokia-2780/deploy_selfcontained.js`
+  (`/bd -> build/blu-b300v/…` for the BLU)
 - phone log: `adb -s <serial> logcat -s Gecko | grep kbdeploy` (or
   `adb logcat | grep kbdeploy`) → `[kbdeploy] … DEPLOY OK`
 
@@ -181,11 +187,12 @@ or load a file:
 
 ## Changing the code (rebuild and redeploy)
 
-Only needed if you edit files under `app/`.
+Only needed if you edit files under `app/` or `devices/`.
 
 1. `make test` (optional, needs Node).
-2. `make build`. This rebuilds `build/deploy/application.zip`,
-   `build/deploy_selfcontained.js` and both `SHA256SUMS.txt` files.
+2. `make build`. For each device this rebuilds
+   `build/<device>/application.zip`, `deploy_selfcontained.js` and
+   `SHA256SUMS.txt`. For one device: `make build DEVICE=blu-b300v`.
 3. Restart nothing: `serve.py` reads the file on every request.
 4. On the phone, do step 3 (JScalated loader), then deploy with a **number you
    haven't used before**, so the phone can't reuse a cached copy:
@@ -235,5 +242,4 @@ Settings and prediction rules saved on the phone survive a redeploy.
   console log** on the config page.
 - **Which build is running?** `DEPLOY OK` means it's on disk; it runs after a
   reboot. `payload zip=<bytes>` in the log should match
-  `ls -l build/deploy/application.zip`. Always use `make build`
-  (`tools/build_deploy.sh` alone leaves `deploy_selfcontained.js` stale).
+  `ls -l build/<device>/application.zip`, and `build device=` names the device.

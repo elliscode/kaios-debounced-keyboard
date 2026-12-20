@@ -1,0 +1,5 @@
+
+/* BLU B300V stock rule: cursor icon on the right soft key in the browser. */
+[data-icon="browser-softkey-cursor"]::before {
+  font-size: 1.6rem;
+}

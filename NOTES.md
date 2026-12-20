@@ -60,7 +60,7 @@ javascript:import('http://127.0.0.1:8088/d')
 
 The System page's CSP allows module scripts from `127.0.0.1` but blocks
 XHR/fetch to it (`connect-src`). A normal deploy script that downloads the zip
-therefore fails silently. `build/deploy_selfcontained.js` embeds the signed zip
+therefore fails silently. `build/<device>/deploy_selfcontained.js` embeds the signed zip
 and manifest as base64 and writes them directly; it reports with `console.log`
 (`logcat` tag `[kbdeploy]`). No network access is needed at run time.
 

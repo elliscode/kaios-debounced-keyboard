@@ -1,15 +1,65 @@
 # Working on this repo
 
-KaiOS 3.1 (Gecko 84) keyboard replacement for the Nokia 2780. How it works:
+KaiOS 3.1 (Gecko 84) keyboard replacement for the Nokia 2780 and the BLU B300V. How it works:
 NOTES.md. Phone setup and deploy steps: SETUP.md.
 Settings and prediction rules: README.md.
 
+## Devices
+
+- `app/` is shared by every phone. `devices/<device>/keyboard/` holds the stock
+  files that differ per phone (`keypad.js`, `keypad_t9.js`, `keypad_symbols.js`,
+  `keypad_maps.js`, `imeconnect_sdk.js`, `keypad.json`), and
+  `devices/<device>/append/` holds text added to the end of a shared file. A
+  file can't be in both `app/` and a device's `keyboard/`: the build stops.
+- Devices: `nokia-2780` (`/dN`, `/rN`) and `blu-b300v` (`/bdN`, `/brN`: the
+  Nokia letter with a `b` in front). The log line `[kbdeploy] build device=…`
+  says which build was deployed.
+- **Never deploy a Nokia Gallery, Video, System or Launcher build to the BLU**
+  (`/gN`, `/vN`, `/sN`, `/pN`): its stock apps differ. Its stock packages are
+  in `vendor/blu-b300v/`, the Nokia's in `vendor/stock/` (`pull_stock.sh`
+  picks by model).
+- BLU keyboard: deployed and working (2026-12-19).
+- BLU Gallery: built with the same edits as the Nokia's, from the BLU's own
+  stock app. `/bgN` deploy, `/bhN` rollback, log tags `gdeploy`, `grecover`,
+  `gperf`. Deployed and opening normally (2026-12-19, only 1 photo on it).
+- BLU Video: `make media DEVICE=blu-b300v`, `/bvN` deploy, `/bwN` rollback, log
+  tags `vdeploy`, `vrecover`, `vperf`. The phone was running 3.2.16, an
+  automatic update over the factory 3.2.8 in `/system`. The update added an
+  "Explore top online picks" page (left soft key) and KaiAds ads. Our build is
+  the factory 3.2.8 without the ad calls, plus the Nokia's loading fixes.
+  Rollback brings 3.2.16 back, ads included. A later update could replace our
+  build: the System app installs updates for core apps by itself.
+  Our manifests say 3.2.16 on purpose: KaiStore shows "update" when the saved
+  update manifest (`cached.localhost/video/update.webmanifest`) has a higher
+  version than the installed one.
+- BLU Launcher and System: `make launcher DEVICE=blu-b300v` (`/bpN`, rollback
+  `/bqN`) and `make system DEVICE=blu-b300v` (`/bsN`, rollback `/btN`), same
+  log tags as the Nokia's. Deployed and starting normally (2026-12-19); the
+  remapped side key, arrows and System changes not each tried yet.
+  The side key differs from the Nokia's: see HELPKEY.md, "BLU B300V".
+- BLU Contacts: `python3 tools/build_media_apps.py --device blu-b300v contact`,
+  `/bcN` deploy, `/bkN` rollback, log tags `cdeploy`, `crecover`. Puts back the
+  Nokia's Memory setting (SIM contacts) and Move/Copy contacts. Deployed
+  2026-12-19; "SIM only" lists the SIM's contacts (Move/Copy not tried yet).
+  The Nokia needs no patch.
+- Browser start page: the stock setting `browser.homepage.url`, read by the
+  System app at startup only. Empty = the pinned sites page. The BLU ships with
+  `https://www.google.com/`. Set on the config page ("Browser start page");
+  confirmed on the BLU (2026-12-19).
+- **api-daemon serves `/manifest.webmanifest` by `Accept-Language`**: it
+  returns `manifest.en-US.webmanifest` etc. from the zip. Change every language
+  copy, and test with `curl -H "Accept-Language: en-US"`: plain curl gets the
+  main file, which the phone itself doesn't use.
+- **On the BLU, `/system` may not be what runs.** Compare with what api-daemon
+  serves (port 80, below) before patching an app. On 2026-12-19 Gallery,
+  System, Launcher and Settings matched `/system`; Video didn't.
+
 ## Build and deploy
 
-- `make test` runs `tools/test_predict.mjs`. `make build` is the only correct
-  build. The phone deploys `build/deploy_selfcontained.js` (via `/dN`), which
-  embeds its own copy of the zip. `tools/build_deploy.sh` alone rebuilds only
-  `build/deploy/application.zip` and leaves the deploy file stale.
+- `make test` runs the Node tests. `make build` builds every device
+  (`make build DEVICE=blu-b300v` for one). The phone deploys
+  `build/<device>/deploy_selfcontained.js`, which embeds its own copy of
+  `build/<device>/application.zip`.
 - The built-in prediction rules live only in `profiles/predict.json`. The
   build replaces the `/*@predict-defaults@*/ null` placeholder in the packaged
   `predict_core.js` with it; Node tests `require` the file.
@@ -95,7 +145,7 @@ Export the key first: `export ADB_VENDOR_KEYS=~/.config/kaios/adbkey`.
 - **Check `adb devices` before any `adb shell` / `adb logcat`.** With no
   device they hang instead of failing. macOS has no `timeout` command.
 - **Did the deploy land?** `adb logcat -d | grep kbdeploy` and compare
-  `payload zip=<bytes>` with `ls -l build/deploy/application.zip`. Same size =
+  `payload zip=<bytes>` with `ls -l build/<device>/application.zip`. Same size =
   current build.
 - **The log is tiny.** The main logcat buffer is 64 KiB, and the debounce debug
   log (`[debounce] deliver keydown …`) fills it in a minute or two. For anything

@@ -292,3 +292,28 @@ reboot. Config page only, no patch.
   layout is also made for about 5.
 - Pinned web pages would work (their address is their `manifestUrl`), but the
   config page doesn't offer them: `helpkey.apps` lists apps only.
+
+## BLU B300V
+
+Built and deployed 2026-12-19 (`make launcher DEVICE=blu-b300v`). Uses
+`media/helpkey.js` as is, plus `media/helpkey_blu.js`.
+
+- Gecko reports the key as `Camera`, and 3 presses are written to
+  `quickdialmode.camera.keypress`. The other patterns use the same setting and
+  values as the Nokia. Seen in the log with real presses.
+- 1 press, 2 presses and long press are handled by the **System app**, not the
+  Launcher, and only when SOS is on. `helpkey_blu.js` watches the setting from
+  the Launcher and does nothing when SOS is on (1 press included, unlike the
+  Nokia) or not read yet. The stock SOS code always runs.
+- Stock adds one more 3-press watcher each time the key is pressed, so one
+  triple press requested the quick dial dialog 9 times. Our build adds it once,
+  and `__helpKeyTriple()` runs the action once per triple press.
+- No flashlight action: the BLU Launcher has no `flashlight` permission (the
+  System app does), so the config page doesn't offer it there.
+- Home screen arrows, stock: Up opens `myportal.tracfone.com`, Right opens
+  Contacts, Left opens the side menu, Down opens quick settings (System app).
+- What the config page shows per phone (stock labels, side menu list, the
+  flashlight choice) is in `devices/<device>/keyboard/js/device_info.js`.
+- The BLU's own side menu: WhatsApp, Facebook, YouTube, Maps, Assistant.
+  Missing apps are replaced by KaiStore, Browser, KaiWeather, KaiNews, Search
+  (by position).

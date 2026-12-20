@@ -9,11 +9,17 @@
 # service then removes the vroot/keyboard symlink into /system and points it at
 # the newly installed copy under /data/local/webapps/installed/keyboard.
 #
-# Produces:
-#   build/deploy/application.zip        our patched keyboard (pink marker build)
-#   build/deploy/m                      update manifest (absolute package_path)
-#   build/deploy_selfcontained.js is generated separately by
-#   tools/build_selfcontained_deploy.py from build/deploy/application.zip.
+# Each package is app/ (shared) plus one device's files:
+#   devices/<device>/keyboard/   stock files that differ per phone, copied in
+#   devices/<device>/append/     text added to the end of the shared file
+#
+# Usage: tools/build_deploy.sh [device ...]      (default: every device)
+#
+# Produces, per device:
+#   build/<device>/application.zip          our patched keyboard
+#   build/<device>/deploy_selfcontained.js  what the phone imports (zip embedded)
+#   build/<device>/SHA256SUMS.txt
+#   build/<device>/m                        update manifest (absolute package_path)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -68,13 +74,33 @@ print(f"files.json: {len(files) + 1} files")
 LIST
 }
 
+# Add one device's files to the shared ones. A device file must not exist in
+# app/ too: that would be two copies of which only one is used.
+add_device_files() {
+  local dev="$1" work="$2" f
+  ( cd "$dev/keyboard" && find . -type f ! -name .DS_Store ) | while read -r f; do
+    [ ! -e "$work/$f" ] || { echo "error: $f is in both app/ and $dev/keyboard/" >&2; exit 1; }
+    mkdir -p "$(dirname "$work/$f")"
+    cp "$dev/keyboard/$f" "$work/$f"
+  done
+  [ -d "$dev/append" ] || return 0
+  ( cd "$dev/append" && find . -type f ! -name .DS_Store ) | while read -r f; do
+    [ -f "$work/$f" ] || { echo "error: $dev/append/$f has no file to append to" >&2; exit 1; }
+    cat "$dev/append/$f" >> "$work/$f"
+  done
+}
+
 build_one() {
-  local name="$1" src="$2" out="$ROOT/build/$3"
+  local name="$1" dev="$ROOT/devices/$1" out="$ROOT/build/$1"
+  [ -f "$dev/device.json" ] || { echo "error: unknown device $name (no $dev/device.json)" >&2; exit 1; }
   local work="$ROOT/build/.work-$name"
 
-  rm -rf "$out" "$work"
+  # Only this build's files: build/<device>/ also holds the other apps' builds.
+  rm -rf "$work"
+  rm -f "$out"/{application.zip,application.plain.zip,m,deploy_selfcontained.js,SHA256SUMS.txt}
   mkdir -p "$out" "$work"
-  cp -R "$src"/. "$work"/
+  cp -R "$ROOT/app"/. "$work"/
+  add_device_files "$dev" "$work"
   find "$work" -name '.DS_Store' -delete
   inject_origin "$work/manifest.webmanifest"
   inject_predict_defaults "$work/js/predict_core.js"
@@ -97,14 +123,20 @@ build_one() {
 }
 JSON
 
-  ( cd "$out" && shasum -a 256 application.zip m > SHA256SUMS.txt )
+  python3 "$ROOT/tools/build_selfcontained_deploy.py" --device "$name"
+  ( cd "$out" && shasum -a 256 application.zip deploy_selfcontained.js > SHA256SUMS.txt )
+  rm -rf "$work"
   echo "$name: $out/application.zip ($size bytes)"
-  unzip -p "$out/application.zip" manifest.webmanifest | head -c 400; echo
+  echo
 }
 
-build_one ours "$ROOT/app" deploy
+DEVICES=("$@")
+if [ ${#DEVICES[@]} -eq 0 ]; then
+  for d in "$ROOT"/devices/*/device.json; do DEVICES+=("$(basename "$(dirname "$d")")"); done
+fi
+for d in "${DEVICES[@]}"; do build_one "$d"; done
 
-rm -rf "$ROOT/build/.work-ours" "$ROOT/build/.work-stock"
-echo
-echo "Serve with: python3 tools/serve.py --bind 0.0.0.0"
-echo "Deploy:     javascript:import('$BASE_URL/d')  (after JScalated loader)"
+echo "Serve with: python3 tools/serve.py"
+echo "Deploy (after the JScalated loader):"
+echo "  Nokia 2780: javascript:import('$BASE_URL/d1')"
+echo "  BLU B300V:  javascript:import('$BASE_URL/bd1')"

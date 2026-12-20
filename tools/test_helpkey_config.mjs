@@ -8,17 +8,18 @@ import assert from "node:assert/strict";
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const HTML = read("app/config.html");
 const SRC = read("app/js/helpkey_config.js");
+const DEV = { nokia: read("devices/nokia-2780/keyboard/js/device_info.js"), blu: read("devices/blu-b300v/keyboard/js/device_info.js") };
 const settle = () => new Promise((r) => setTimeout(r, 5));
 const m = (h) => `http://${h}.localhost/manifest.webmanifest`;
 const SIDE = "home.customization.sidemenu";
 const STOCK = [m("contact"), "http://cached.localhost/maps/manifest.webmanifest", m("googlesearch"), m("youtube"), m("settings")];
 
-async function page(store) {
+async function page(store, dev = "nokia") {
   const els = {};
   for (const [, id] of HTML.matchAll(/id="([^"]+)"/g)) {
     assert.ok(!els[id], "duplicate id " + id);
     els[id] = {
-      options: [], value: "", listeners: {}, parentNode: { style: {} },
+      options: [], value: "", textContent: "", listeners: {}, parentNode: { style: {} },
       addEventListener(e, f) { this.listeners[e] = f; },
       appendChild(c) { this.options.push(c); },
       removeChild() { this.options.shift(); },
@@ -34,7 +35,7 @@ async function page(store) {
       setValue: async (l) => { l.forEach((x) => { store[x.name] = JSON.parse(JSON.stringify(x.value)); }); },
     },
   };
-  vm.runInNewContext(SRC, {
+  vm.runInNewContext(DEV[dev] + SRC, {
     window, setTimeout: () => 0, clearTimeout() {},
     document: { getElementById: (i) => els[i] || null, createElement: () => ({}), querySelector: () => null },
   });
@@ -108,6 +109,34 @@ await test("arrows and quick dial key: load, save, extra choices on arrows only"
   assert.match(p.status("ak"), /^Saved/);
   assert.equal(store["homekey.action.up"], "app:https://example.com/x");
   assert.equal(store["helpkey.action.single"], "flashlight");
+});
+
+await test("blu: its own stock side menu and labels, no flashlight choice", async () => {
+  const store = { "helpkey.apps": APPS, "helpkey.action.single": "flashlight" };
+  const p = await page(store, "blu");
+  assert.deepEqual(p.slots(), [m("whatsapp"), m("facebook"), m("youtube"), "http://cached.localhost/maps/manifest.webmanifest", m("assistant")]);
+  assert.match(p.els["ak-up-label"].textContent, /TracFone/);
+  for (const id of ["hk-single", "ak-up"]) assert.ok(!p.els[id].options.some((o) => o.value === "flashlight"));
+  assert.equal(p.els["hk-single"].value, "default");
+  await p.click("sm-save");
+  assert.equal(store[SIDE][0].name, "WhatsApp");
+  assert.match((await page({})).els["ak-up-label"].textContent, /flashlight/);
+});
+
+await test("browser start page: shows the stored page, saves empty for pinned sites", async () => {
+  const HOME = "browser.homepage.url", store = { [HOME]: "https://www.google.com/" };
+  const p = await page(store, "blu");
+  assert.equal(p.els["bh-page"].value, "__other__");
+  assert.equal(p.els["bh-page-url"].value, "https://www.google.com/");
+  p.els["bh-page-url"].value = "example";
+  await p.click("bh-save");
+  assert.match(p.status("bh"), /Not saved/);
+  assert.equal(store[HOME], "https://www.google.com/");
+  p.els["bh-page"].value = "pinned";
+  await p.click("bh-save");
+  assert.match(p.status("bh"), /^Saved\. Reboot/);
+  assert.equal(store[HOME], "");
+  assert.equal((await page({})).els["bh-page"].value, "pinned");
 });
 
 console.log(`test_helpkey_config: ${n} tests passed`);

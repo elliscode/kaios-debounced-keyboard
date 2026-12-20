@@ -1,18 +1,22 @@
+# Keyboard, every device. One only: make build DEVICE=blu-b300v
 build:
-	./tools/build_deploy.sh
-	python3 tools/build_selfcontained_deploy.py
-	cd build && shasum -a 256 deploy/application.zip deploy_selfcontained.js > SHA256SUMS.txt
+	./tools/build_deploy.sh $(DEVICE)
 
 # Gallery / Video: pull the stock apps once (phone connected), then build.
 pull-stock:
 	./tools/pull_stock.sh
 
+# make media = Nokia gallery + video; make media DEVICE=blu-b300v = the BLU's
 media:
-	python3 tools/build_media_apps.py
+	python3 tools/build_media_apps.py $(if $(DEVICE),--device $(DEVICE))
 
 # Launcher (quick dial key actions): only when asked for. See HELPKEY.md.
 launcher:
-	python3 tools/build_media_apps.py launcher
+	python3 tools/build_media_apps.py $(if $(DEVICE),--device $(DEVICE)) launcher
+
+# System app: only when asked for. If it doesn't start: factory reset.
+system:
+	python3 tools/build_media_apps.py $(if $(DEVICE),--device $(DEVICE)) system
 
 serve:
 	python3 tools/serve.py
@@ -24,5 +28,6 @@ test:
 	node tools/test_helpkey.mjs
 	node tools/test_helpkey_config.mjs
 	node tools/test_voice.mjs
+	node tools/test_devices.mjs
 
-.PHONY: build serve test pull-stock media launcher
+.PHONY: build serve test pull-stock media launcher system

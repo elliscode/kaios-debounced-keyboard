@@ -1,0 +1,7 @@
+{
+  "name": "BLU B300V",
+  "platform": "KaiOS 3.1 (Gecko 84.0.3)",
+  "firmware": "BB300VK3104050413FSC",
+  "stock_keyboard_zip_sha256": "b0e2aecf5aa7b279b4d93c9ecdfcc73b90964272c8b7e9ecc71a34c6260840bb",
+  "endpoints": { "deploy": "/bdN", "rollback": "/brN" }
+}
