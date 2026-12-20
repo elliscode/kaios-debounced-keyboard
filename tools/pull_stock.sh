@@ -22,7 +22,7 @@ fi
 model="$(adb shell getprop ro.product.model | tr -d '\r')"
 if [ "$model" = "B300V" ]; then
   DEST="$ROOT/vendor/blu-b300v"
-  [ ${#APPS[@]} -gt 0 ] || APPS=(gallery video shared system launcher contact)
+  [ ${#APPS[@]} -gt 0 ] || APPS=(gallery video shared system launcher contact settings)
 else
   DEST="$ROOT/vendor/stock"
   [ ${#APPS[@]} -gt 0 ] || APPS=(gallery video shared system)

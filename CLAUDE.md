@@ -37,11 +37,20 @@ Settings and prediction rules: README.md.
   log tags as the Nokia's. Deployed and starting normally (2026-12-19); the
   remapped side key, arrows and System changes not each tried yet.
   The side key differs from the Nokia's: see HELPKEY.md, "BLU B300V".
+- The BLU System build also carries the MMS fix, `media/clatfix_system.js`
+  (log tag `[clatfix]`). It patches Gecko in memory from the System app's
+  main page, which has chrome privileges (NOTES.md, "BLU: MMS downloads fail
+  until a reboot"). Deployed and confirmed 2026-12-20; an OTA or a System
+  rollback (`/btN`) removes it.
 - BLU Contacts: `python3 tools/build_media_apps.py --device blu-b300v contact`,
   `/bcN` deploy, `/bkN` rollback, log tags `cdeploy`, `crecover`. Puts back the
   Nokia's Memory setting (SIM contacts) and Move/Copy contacts. Deployed
   2026-12-19; "SIM only" lists the SIM's contacts (Move/Copy not tried yet).
   The Nokia needs no patch.
+- BLU Settings: `python3 tools/build_media_apps.py --device blu-b300v settings`,
+  `/beN` deploy, `/bfN` rollback, log tags `edeploy`, `erecover`. Unlocks the
+  APN editor and lists the MMS and A-GPS APNs. Deployed and working
+  2026-12-20. Why: NOTES.md, "BLU: MMS downloads fail until a reboot".
 - Browser start page: the stock setting `browser.homepage.url`, read by the
   System app at startup only. Empty = the pinned sites page. The BLU ships with
   `https://www.google.com/`. Set on the config page ("Browser start page");

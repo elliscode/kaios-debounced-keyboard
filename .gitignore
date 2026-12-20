@@ -45,6 +45,9 @@ jscalated-adb-key*
 /build/*/contact/
 /build/*/deploy_contact.js
 /build/*/recover_contact.js
+/build/*/settings/
+/build/*/deploy_settings.js
+/build/*/recover_settings.js
 /build/*/deploy_launcher.js
 /build/*/recover_launcher.js
 

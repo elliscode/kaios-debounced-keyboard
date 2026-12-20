@@ -28,6 +28,8 @@ Serves:
   /bq  Launcher rollback
   /bc  Contacts deploy     (build/blu-b300v/deploy_contact.js), BLU only
   /bk  Contacts rollback
+  /be  Settings deploy     (build/blu-b300v/deploy_settings.js), BLU only
+  /bf  Settings rollback
   Each also answers with any number after the letter (/d7, /bd2, /g3, ...), so every
   import can use a URL the phone has never seen.
   /    anything else from this repo (handy for reading files)
@@ -67,6 +69,8 @@ ALIASES = {
     "/bq": "build/blu-b300v/recover_launcher.js",
     "/bc": "build/blu-b300v/deploy_contact.js",
     "/bk": "build/blu-b300v/recover_contact.js",
+    "/be": "build/blu-b300v/deploy_settings.js",
+    "/bf": "build/blu-b300v/recover_settings.js",
     "/bl": "deploy/vroot_list.js",
 }
 

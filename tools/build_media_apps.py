@@ -5,7 +5,8 @@ System, Launcher) and their deploy + rollback modules.
 For the BLU B300V (--device blu-b300v) the input is
 vendor/blu-b300v/<app>/ and the output build/blu-b300v/<app>/,
 build/blu-b300v/deploy_<app>.js (/bgN, /bvN, /bsN, /bpN) and
-recover_<app>.js (/bhN, /bwN, /btN, /bqN).
+recover_<app>.js (/bhN, /bwN, /btN, /bqN). BLU only: contact (/bcN, /bkN)
+and settings (/beN, /bfN).
 
 Nokia 2780 (default):
 Input:  vendor/stock/<app>/application.zip + manifest.webmanifest
@@ -455,6 +456,27 @@ BLU_APPS = {
              'navigator.b2g.iccManager&&navigator.b2g.iccManager.iccIds&&navigator.b2g.iccManager.iccIds.length>0&&(t.push({id:"move-contacts",callback:function(){r.migrateContacts("move")}}),t.push({id:"copy-contacts",callback:function(){r.migrateContacts("copy")}})),t}'),
         ],
     },
+    # Settings: the BLU locks the APN screens. These edits allow editing every
+    # field, bring back "Add APN" and list the MMS and A-GPS APNs again. Why:
+    # MMS downloads fail after an IPv6-only connection drops (NOTES.md, "BLU:
+    # MMS downloads fail until a reboot"); an IPv4-only APN should avoid that.
+    "settings": {
+        "deploy_tag": "edeploy",
+        "recover_tag": "erecover",
+        "edits": [
+            # "More information" stays view-only; the type is never editable.
+            ("js/panels/apn_editor/panel.js",
+             "inputElements[name].disabled = true;//modify by tinno",
+             "inputElements[name].disabled = modeInfo === 'moreInformation' || name === 'types'; // [patched] was true //modify by tinno"),
+            ("js/panels/apn_list/panel.js",
+             "      // softkeyParams.items.push(softkeyAdd);\n",
+             "      softkeyParams.items.push(softkeyAdd); // [patched]\n"),
+            ("js/panels/apn_settings/panel.js",
+             "      panel.querySelector('li#mms.apn-optional').classList.add('hidden');\n"
+             "      panel.querySelector('li#supl.apn-optional').classList.add('hidden');\n",
+             "      // [patched] Message and A-GPS settings stay listed\n"),
+        ],
+    },
     # The Nokia's System edits, minus the outside screen wallpaper (the BLU's
     # stock code already listens for it), and with three rewritten for this
     # bundle's variable names. Same warning: if System doesn't start, the way
@@ -462,7 +484,10 @@ BLU_APPS = {
     "system": {
         "deploy_tag": "sdeploy",
         "recover_tag": "srecover",
-        "prepend": APPS["system"]["prepend"],
+        "prepend": APPS["system"]["prepend"] + [
+            # MMS downloads that fail until a reboot (a Gecko bug).
+            ("js/homescreen_handler.js", "media/clatfix_system.js"),
+        ],
         "edits": without(
             APPS["system"]["edits"],
             '{key:"componentDidMount",value:function(){var e;"BroadcastChannel"in window',

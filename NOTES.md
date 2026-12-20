@@ -166,6 +166,55 @@ Related: `kaios-calorie-counter/notes/kaios-fetch-vs-xhr-cors-mystery.md`
 uses XHR and keeps every file it loads in IndexedDB, which would hide the same
 failures.
 
+## BLU: MMS downloads fail until a reboot
+
+Fixed by `media/clatfix_system.js` in the BLU System build (below).
+
+Seen 2026-12-20 (Mint SIM, stock T-Mobile APN, protocol IPv6). Not the APN
+values and not the Messages app. Log of a failed download:
+
+```
+E NetworkUtils: No such interface: v4-rmnet_data1
+MmsService: Failed to start a transaction: addHostRoute failed.
+```
+
+Cause, read from `NetworkManager.jsm` in the phone's `omni.ja`: on an
+IPv6-only connection the phone runs `clatd`, which makes an interface
+`v4-<name>` for IPv4. When that connection drops, `Nat464Xlat.stop()` clears
+the stored name (`nat464Iface`) only if the state isn't RUNNING, and
+`onInterfaceRemoved` skips its own cleanup if the state is already IDLE. If
+they run in that order the name stays. The next connection can have IPv4 of its
+own (`192.0.0.2`), so no `clatd`, but IPv4 routes still go to the old name. One
+failed route cancels the whole MMS, before the server is contacted.
+
+- A reboot clears it (confirmed: same APN, the download then worked).
+- Turning mobile data off and on doesn't (tested 2026-12-20). The phone
+  alternates between `rmnet_data0` and `rmnet_data1`; once `clatd` has started
+  on both, MMS fails until a reboot, also on a connection without `clatd`.
+- `omni.ja` is on the verified system partition, so the file can't be changed.
+  But the System app's main page is `chrome://system/content/index.html` and
+  runs with chrome privileges: it can load Gecko's modules and wrap their
+  methods in memory. `media/clatfix_system.js` does that at every start (in the
+  BLU System build). Reproduced and fixed against the phone's own module in
+  `tools/test_clatfix.mjs`. Deployed 2026-12-20 and confirmed: `clatd` had run
+  on both `rmnet_data0` and `rmnet_data1` (MMS failed in that state before),
+  and a picture message downloaded without a reboot. Each time it steps in it
+  logs `[clatfix] IPv4 routes on rmnet_dataN instead of v4-rmnet_dataN`.
+- Mint connects with IPv6 first and adds IPv4 up to a second later. `clatd`
+  starts on some connects, in that gap.
+- APN settings tried 2026-12-20, none fixes it:
+  - IPv4 only: the only DNS server is `192.0.0.1`, lookups fail, so no web
+    and no MMS.
+  - IPv4/IPv6: connects the same way as IPv6, `clatd` still started.
+  - MMS proxy = an IPv6 address of `mms.msg.eng.t-mobile.com`: the phone then
+    adds only the IPv6 route, but downloads get `400 Bad Request`. They come
+    from other hosts (`mec.t-mobile.com`, `mpc.t-mobile.com`).
+- The BLU's Settings app locks the APN fields and hides the MMS APN. The
+  patched one (`/beN`) undoes that. Data, Message and A-GPS settings each have
+  their own copy of the APN: change all three.
+- Don't use the setting `dm.apnSettings.protocol`: it overrides every type,
+  calls (IMS) included.
+
 ## Not covered
 
 - End-call / power key (never reaches the keyboard).
