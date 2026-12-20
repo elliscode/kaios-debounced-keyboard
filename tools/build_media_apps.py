@@ -494,6 +494,17 @@ BLU_APPS = {
             "for(let e=0;e<n.length-i;e++)t.push(",
             'this.on("opened",',
             "onKeyDown(e){var t=!1,i=") + [
+            # Loading bar stuck on pages opened from a home screen tile: reusing
+            # the pre-made window loses its iframe reference (NOTES.md, "BLU:
+            # the loading bar stays on pages opened from a tile").
+            ("js/preallocated_app_window.js",
+             "this.reConfig(config);this.element.style.backgroundImage=",
+             "this.reConfig(config);this.iframe=this.browser.element;this.element.style.backgroundImage="),
+            # The BLU cancels requests to a fixed list of addresses. Take out the
+            # three that ordinary sites load their scripts from.
+            ("js/embedding.js", "'https://ajax.googleapis.com/ajax/libs/jquery/3.6.0',", ""),
+            ("js/embedding.js", "'https://cdn.jsdelivr.net/npm',", ""),
+            ("js/embedding.js", "'https://unpkg.com',", ""),
             # Top Sites picker: when every slot is taken, offer a new row of 3.
             ("dist/app.bundle.js",
              'for(let e=0;e<i.length-n;e++)t.push({type:i[e]?"normal":"empty",num:this.GRID_ROW_ITEMS+t.length+1,pinNum:e,icon:i[e]?i[e].tile:"",data:i[e]});e(t)',

@@ -42,6 +42,11 @@ Settings and prediction rules: README.md.
   main page, which has chrome privileges (NOTES.md, "BLU: MMS downloads fail
   until a reboot"). Deployed and confirmed 2026-12-20; an OTA or a System
   rollback (`/btN`) removes it.
+- The BLU System build also fixes the loading bar that stays on pages opened
+  from a home screen tile (`js/preallocated_app_window.js`; NOTES.md, "BLU: the
+  loading bar stays on pages opened from a tile"), and takes jsDelivr, unpkg
+  and Google's jQuery 3.6.0 off the BLU's request block list
+  (`js/embedding.js`). Deployed and confirmed 2026-12-20.
 - BLU Contacts: `python3 tools/build_media_apps.py --device blu-b300v contact`,
   `/bcN` deploy, `/bkN` rollback, log tags `cdeploy`, `crecover`. Puts back the
   Nokia's Memory setting (SIM contacts) and Move/Copy contacts. Deployed

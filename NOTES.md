@@ -166,6 +166,25 @@ Related: `kaios-calorie-counter/notes/kaios-fetch-vs-xhr-cors-mystery.md`
 uses XHR and keeps every file it loads in IndexedDB, which would hide the same
 failures.
 
+## BLU: the loading bar stays on pages opened from a tile
+
+Fixed by one edit to `js/preallocated_app_window.js` in the BLU System build.
+
+- The BLU keeps a blank window ready and reuses it for the next launch
+  (`PreallocatedAppWindow.reuse`). The Nokia has no such window.
+- For a web page, `BrowserConfigHelper` sets `iframe` to `undefined`, and
+  `reConfig` copies that over the window's own `iframe`. Every other path sets
+  `iframe` again afterwards; `reuse` doesn't.
+- `_handle_loadend` reads `this.iframe.currentURI` only before the first paint.
+  A page that finishes loading before it is painted therefore throws there, and
+  the bar is never hidden. A slower page is painted first and is fine, hence
+  "sometimes". Pages typed into the browser go through `navigate`, which is fine.
+- The edit sets `iframe` again after `reConfig`. Test: `tools/test_loadbar.mjs`.
+- Also only on the BLU: `js/embedding.js` cancels requests to about 24 addresses
+  (ads and trackers, but also `cdn.jsdelivr.net/npm`, `unpkg.com` and Google's
+  jQuery 3.6.0). Not the cause of the bar. Our System build takes those three
+  off the list, because ordinary sites need them; the rest stay blocked.
+
 ## BLU: MMS downloads fail until a reboot
 
 Fixed by `media/clatfix_system.js` in the BLU System build (below).

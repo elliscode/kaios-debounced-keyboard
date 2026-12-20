@@ -27,6 +27,7 @@ test:
 	node tools/test_debounce_keys.mjs
 	node tools/test_helpkey.mjs
 	node tools/test_clatfix.mjs
+	node tools/test_loadbar.mjs
 	node tools/test_helpkey_config.mjs
 	node tools/test_voice.mjs
 	node tools/test_devices.mjs
