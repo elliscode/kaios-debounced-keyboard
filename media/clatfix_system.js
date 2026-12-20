@@ -1,7 +1,7 @@
 /* clatfix_system.js: keeps MMS working after clatd has run (BLU B300V).
  *
  * The bug is in Gecko's NetworkManager.jsm (omni.ja, read-only system
- * partition); see NOTES.md, "BLU: MMS downloads fail until a reboot". After
+ * partition); see BLU-B300V.md, "MMS downloads fail until a reboot". After
  * clatd stops, IPv4 host routes still go to its interface (v4-rmnet_dataN),
  * which no longer exists, and the MMS transaction is cancelled.
  *

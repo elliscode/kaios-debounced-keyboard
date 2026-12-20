@@ -458,8 +458,8 @@ BLU_APPS = {
     },
     # Settings: the BLU locks the APN screens. These edits allow editing every
     # field, bring back "Add APN" and list the MMS and A-GPS APNs again. Why:
-    # MMS downloads fail after an IPv6-only connection drops (NOTES.md, "BLU:
-    # MMS downloads fail until a reboot"); an IPv4-only APN should avoid that.
+    # MMS downloads fail after an IPv6-only connection drops (BLU-B300V.md,
+    # "MMS downloads fail until a reboot"); an IPv4-only APN should avoid that.
     "settings": {
         "deploy_tag": "edeploy",
         "recover_tag": "erecover",
@@ -495,8 +495,8 @@ BLU_APPS = {
             'this.on("opened",',
             "onKeyDown(e){var t=!1,i=") + [
             # Loading bar stuck on pages opened from a home screen tile: reusing
-            # the pre-made window loses its iframe reference (NOTES.md, "BLU:
-            # the loading bar stays on pages opened from a tile").
+            # the pre-made window loses its iframe reference (BLU-B300V.md,
+            # "The loading bar stays on pages opened from a tile").
             ("js/preallocated_app_window.js",
              "this.reConfig(config);this.element.style.backgroundImage=",
              "this.reConfig(config);this.iframe=this.browser.element;this.element.style.backgroundImage="),

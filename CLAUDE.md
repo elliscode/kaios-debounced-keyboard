@@ -1,7 +1,8 @@
 # Working on this repo
 
 KaiOS 3.1 (Gecko 84) keyboard replacement for the Nokia 2780 and the BLU B300V. How it works:
-NOTES.md. Phone setup and deploy steps: SETUP.md.
+NOTES.md. Per phone: NOKIA-2780.md, BLU-B300V.md. Phone setup and deploy steps:
+SETUP.md.
 Settings and prediction rules: README.md.
 
 ## Devices
@@ -39,11 +40,11 @@ Settings and prediction rules: README.md.
   The side key differs from the Nokia's: see HELPKEY.md, "BLU B300V".
 - The BLU System build also carries the MMS fix, `media/clatfix_system.js`
   (log tag `[clatfix]`). It patches Gecko in memory from the System app's
-  main page, which has chrome privileges (NOTES.md, "BLU: MMS downloads fail
+  main page, which has chrome privileges (BLU-B300V.md, "MMS downloads fail
   until a reboot"). Deployed and confirmed 2026-12-20; an OTA or a System
   rollback (`/btN`) removes it.
 - The BLU System build also fixes the loading bar that stays on pages opened
-  from a home screen tile (`js/preallocated_app_window.js`; NOTES.md, "BLU: the
+  from a home screen tile (`js/preallocated_app_window.js`; BLU-B300V.md, "The
   loading bar stays on pages opened from a tile"), and takes jsDelivr, unpkg
   and Google's jQuery 3.6.0 off the BLU's request block list
   (`js/embedding.js`). Deployed and confirmed 2026-12-20.
@@ -55,7 +56,9 @@ Settings and prediction rules: README.md.
 - BLU Settings: `python3 tools/build_media_apps.py --device blu-b300v settings`,
   `/beN` deploy, `/bfN` rollback, log tags `edeploy`, `erecover`. Unlocks the
   APN editor and lists the MMS and A-GPS APNs. Deployed and working
-  2026-12-20. Why: NOTES.md, "BLU: MMS downloads fail until a reboot".
+  2026-12-20. Why: BLU-B300V.md, "MMS downloads fail until a reboot".
+- BLU SIM lock (TracFone): BLU-B300V.md, "SIM lock". Never dial `#835625#`
+  (relock menu) or send the modem lock commands.
 - Browser start page: the stock setting `browser.homepage.url`, read by the
   System app at startup only. Empty = the pinned sites page. The BLU ships with
   `https://www.google.com/`. Set on the config page ("Browser start page");

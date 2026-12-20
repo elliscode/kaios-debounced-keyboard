@@ -8,7 +8,8 @@ configurable **same-key debounce/cooldown**, without root, without flashing, and
 without touching `/system`. The suggestion bar is pink so you can tell the
 patched build is live.
 
-**Quick start:** SETUP.md · **How/why it works:** NOTES.md
+**Quick start:** SETUP.md · **How/why it works:** NOTES.md ·
+**Per phone:** NOKIA-2780.md, BLU-B300V.md
 
 ## What this repo contains
 
