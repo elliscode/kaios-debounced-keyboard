@@ -30,9 +30,18 @@ for i in range(len(rsa) - 22):
 if old is None or rsa.count(old) != 1:
     sys.exit('could not find a unique messageDigest in the reference zigbert.rsa')
 rsa = rsa.replace(old, hashlib.sha1(sf).digest())
-shutil.copyfile(app_zip, out_zip)
-with zipfile.ZipFile(out_zip, 'a', compression=zipfile.ZIP_DEFLATED) as z:
-    z.writestr('META-INF/zigbert.rsa', rsa)
-    z.writestr('META-INF/zigbert.sf', sf)
-    z.writestr('META-INF/manifest.mf', mf)
+# Rewritten whole with fixed dates and permissions, in name order: the same
+# files always give the same bytes, so a deploy can tell the phone already has
+# this build (tools/build_selfcontained_deploy.py).
+def entry(name):
+    info = zipfile.ZipInfo(name, date_time=(2000, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = (0o40755 << 16) | 0x10 if name.endswith('/') else 0o100644 << 16
+    return info
+with zipfile.ZipFile(app_zip) as src, zipfile.ZipFile(out_zip, 'w') as z:
+    for n in sorted(names):
+        z.writestr(entry(n), b'' if n.endswith('/') else src.read(n))
+    z.writestr(entry('META-INF/zigbert.rsa'), rsa)
+    z.writestr(entry('META-INF/zigbert.sf'), sf)
+    z.writestr(entry('META-INF/manifest.mf'), mf)
 print('wrote', out_zip)

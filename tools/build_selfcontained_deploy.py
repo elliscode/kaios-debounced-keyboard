@@ -7,6 +7,12 @@ application.zip (and manifest) into the module as base64; the module writes it
 via DeviceStorage and swaps vroot/keyboard, reporting with console.log (which
 reaches logcat).
 
+If the phone already has exactly this zip and manifest, it changes nothing
+("UP TO DATE"), so redeploying leaves no extra <app>.previous-* backup. It
+refuses to run if the page's user agent names a different phone. The module
+exports `result`, a promise of "deployed", "up to date" or "failed", which
+tools/serve.py's full deploys (/nN, /bN, /iN) wait for.
+
 Usage:
   python3 tools/build_selfcontained_deploy.py --device blu-b300v   # keyboard
   python3 tools/build_selfcontained_deploy.py --app gallery \
@@ -50,6 +56,10 @@ const STAMP = Date.now();
 const APP = "__APP__";
 const STAGE = APP + ".stage";
 const BACKUP = APP + ".stock";
+
+// Model names that appear in a phone's user agent, per build. A deploy refuses
+// only when the user agent names another phone; no name = carry on.
+const MODELS = { "nokia-2780": /2780/, "blu-b300v": /B300V/i, "iris-flip": /SH3320/i };
 
 function rep(msg) {
   try { console.log("[__TAG__] " + msg); } catch (e) {}
@@ -104,6 +114,23 @@ async function waitForSize(dir, name, size, waits, how) {
   return new Uint8Array(0);
 }
 
+function sameBytes(a, b) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+// Does vroot/APP already hold exactly this zip and manifest?
+async function sameAsInstalled(vroot, zipBytes, manBytes) {
+  const current = await entryOrNull(vroot, APP);
+  if (!isDir(current)) return false;
+  const kids = await current.getFilesAndDirectories();
+  const zip = kids.find((k) => k.name === "application.zip");
+  const man = kids.find((k) => k.name === "manifest.webmanifest");
+  if (!zip || !man || zip.size !== zipBytes.length || man.size !== manBytes.length) return false;
+  return sameBytes(await readBytes(zip), zipBytes) && sameBytes(await readBytes(man), manBytes);
+}
+
 function storageRoot() {
   if (!navigator.b2g) throw new Error("navigator.b2g missing");
   if (typeof navigator.b2g.getDeviceStorage === "function") {
@@ -125,12 +152,25 @@ async function main() {
   const zipBytes = b64ToBytes(ZIP_B64);
   const manBytes = b64ToBytes(MAN_B64);
   rep("payload zip=" + zipBytes.length + " manifest=" + manBytes.length);
+  const ua = navigator.userAgent || "";
+  rep("user agent: " + ua);
+  for (const dev in MODELS) {
+    if (dev !== "__DEVICE__" && MODELS[dev].test(ua) && !MODELS["__DEVICE__"].test(ua)) {
+      throw new Error("this build is for __DEVICE__ but the phone looks like " + dev);
+    }
+  }
 
   const root = await storageRoot();
   rep("root ok=" + !!root);
   const vroot = await root.get("local/webapps/vroot");
   if (!isDir(vroot)) throw new Error("vroot is not a directory");
   rep("vroot ok");
+
+  if (await sameAsInstalled(vroot, zipBytes, manBytes)) {
+    rep("UP TO DATE — the phone already has this build, nothing changed" +
+        " (reboot if you haven't since it was deployed)");
+    return "up to date";
+  }
 
   const oldStage = await entryOrNull(vroot, STAGE);
   if (oldStage) { rep("removing old stage"); await vroot.removeDeep(STAGE); }
@@ -209,9 +249,13 @@ async function main() {
   rep("vroot/" + APP + "/application.zip now " + bytes.length + " (expected " + zipBytes.length + ")");
   if (!swapped || bytes.length !== zipBytes.length) throw new Error("final size mismatch");
   rep("DEPLOY OK — reboot the phone");
+  return "deployed";
 }
 
-main().catch((e) => rep("DEPLOY FAILED: " + (e && (e.name + ": " + e.message || e))));
+export const result = main().catch((e) => {
+  rep("DEPLOY FAILED: " + (e && (e.name + ": " + e.message || e)));
+  return "failed";
+});
 '''
 
 code = (template.replace("__APP__", args.app).replace("__TAG__", args.tag)

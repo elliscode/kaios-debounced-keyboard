@@ -2,7 +2,7 @@
  * vroot_list.js — read-only: log every entry in /data/local/webapps/vroot.
  *
  * Run on the privileged System page after JScalated's loader:
- *   javascript:import('http://127.0.0.1:8088/l1')
+ *   javascript:import('http://127.0.0.1:8088/nl1')
  * Logcat tag [vrootls]. For keyboard / gallery / video entries (and their
  * .stock / .previous-* backups) it also logs the application.zip size.
  * Changes nothing.

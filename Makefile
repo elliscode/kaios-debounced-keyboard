@@ -31,5 +31,6 @@ test:
 	node tools/test_helpkey_config.mjs
 	node tools/test_voice.mjs
 	node tools/test_devices.mjs
+	node tools/test_deploy.mjs
 
 .PHONY: build serve test pull-stock media launcher system

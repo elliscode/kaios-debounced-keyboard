@@ -140,6 +140,35 @@ await test("browser start page: shows the stored page, saves empty for pinned si
   assert.equal((await page({})).els["bh-page"].value, "pinned");
 });
 
+await test("message sent sound: unset shows On, saves a boolean", async () => {
+  const KEY = "message.sent-sound.enabled", store = {};
+  let p = await page(store, "blu");
+  assert.equal(p.els["ms-sound"].value, "on");
+  p.els["ms-sound"].value = "off";
+  await p.click("ms-save");
+  assert.match(p.status("ms"), /^Saved\. Applies/);
+  assert.equal(store[KEY], false);
+  p = await page(store, "iris");
+  assert.equal(p.els["ms-sound"].value, "off");
+  p.els["ms-sound"].value = "on";
+  await p.click("ms-save");
+  assert.equal(store[KEY], true);
+});
+
+await test("notification tone: None warns about the reboot, Make silent stores a real address", async () => {
+  const T = "notification.ringtone", store = { [T]: null, [T + ".name"]: { l10nID: "ringtone-none" } };
+  const p = await page(store, "blu");
+  assert.match(p.els["nt-now"].textContent, /default tone at the next reboot/);
+  await p.click("nt-silent");
+  assert.equal(store[T], "http://keyboard.localhost/sounds/silent.ogg");
+  assert.equal(store[T + ".name"], "Silent");
+  assert.equal(store[T + ".id"], "none:none");
+  assert.match(p.status("nt"), /stays after a reboot/);
+  assert.match(p.els["nt-now"].textContent, /silent/);
+  store[T] = "http://shared.localhost/resources/media/notifications/BLU_Message3.ogg";
+  assert.equal((await page(store, "iris")).els["nt-now"].textContent, "Now: BLU_Message3.ogg.");
+});
+
 await test("Iris: no quick dial section; the rest loads and saves", async () => {
   const store = { "helpkey.apps": APPS };
   const p = await page(store, "iris");

@@ -81,14 +81,15 @@ And on the phone (loader must be redone after the reboot):
 1. jscalated.netlify.app → **Load JScalated** → the two lines again.
 2. Then:
    ```
-   javascript:import('http://127.0.0.1:8088/d')
+   javascript:import('http://127.0.0.1:8088/nd')
    ```
 3. Reboot. Pink bar = patched keyboard live.
 
-On a BLU B300V, use `/bd` instead of `/d`; on an Iris Flip, `/id`.
+On a BLU B300V, use `/bd` instead of `/nd`; on an Iris Flip, `/id`. To
+deploy every app built for a phone at once: `/n`, `/b` or `/i` (SETUP.md).
 
 Full details: SETUP.md. After editing anything under `app/` or `devices/`, run
-`make build` and redeploy with a fresh `/d2`, `/d3`, … (see
+`make build` and redeploy with a fresh `/nd2`, `/nd3`, … (see
 SETUP.md → Changing the code).
 
 Tune it at `http://keyboard.localhost/config.html` — no redeploy, survives
@@ -320,17 +321,27 @@ ignores values it doesn't know, so typing in that field is unchanged.
 The repo also patches four stock apps. Each one is optional and installs on
 its own, with its own deploy endpoint:
 
-- **Gallery** (`/gN`): opens and lists photos faster.
-- **Video** (`/vN`): opens faster, and the list no longer stops at 10 videos.
-- **System** (`/sN`): Top Sites grow by rows of 3, the KaiStore apps row is
+- **Gallery** (`/ngN`): opens and lists photos faster.
+- **Video** (`/nvN`): opens faster, and the list no longer stops at 10 videos.
+- **System** (`/nsN`): Top Sites grow by rows of 3, the KaiStore apps row is
   removed, the outside screen shows the wallpaper, the volume keys do
   nothing while the lid is closed, and the soft keys are ignored for 500 ms
   after Notices opens (a bounced left soft key cleared a notice). Test this
   one on a spare phone first.
-- **Launcher / home screen** (`/pN`): the quick dial key on the side runs an
+- **Launcher / home screen** (`/npN`): the quick dial key on the side runs an
   action you pick for 1, 2, 3 presses and a long press (open an app,
   web page, flashlight, nothing), and so do the arrow keys on the home screen.
   Set on `config.html` under **Quick dial key** and **Home screen keys**.
   **Side menu** there picks the five apps in the home screen's side menu.
+- **Messages** (no patch): `config.html` → **Message sent sound** turns off
+  the whistle after each sent text. It sets `message.sent-sound.enabled`,
+  which the stock Messages app still reads; KaiOS only removed the switch
+  from Settings.
+- **Notification tone** (no patch): Settings' "None" saves
+  `notification.ringtone` as `null`, and the phone puts the default tone back
+  at every boot while Settings still says "None". `config.html` →
+  **Notification tone** → **Make silent** sets it to `sounds/silent.ogg` in
+  the keyboard package instead, which stays. Undo by picking a tone in
+  Settings.
 
 Details, building and rollback: OTHER_APPS.md.

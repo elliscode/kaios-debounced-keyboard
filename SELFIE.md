@@ -134,7 +134,7 @@ edits. One System package holds all of them.
   (the build does both).
 - The phone's `/system/b2g/webapps/system/application.zip` SHA-256 matches
   `vendor/stock/system/SHA256SUMS.txt`.
-- **Red phone first.** A System app that doesn't start can't run the `/tN`
+- **Red phone first.** A System app that doesn't start can't run the `/ntN`
   rollback: the way back is a factory reset. Phase 1 touches the main page
   only in `helpKeyHandle` (one added line); keep main-page changes that
   small.

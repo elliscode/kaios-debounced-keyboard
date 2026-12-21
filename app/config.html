@@ -271,6 +271,29 @@
   </div>
   <div id="bh-status" class="status">Loading…</div>
 
+  <h2>Message sent sound</h2>
+  <p class="hint">The whistle Messages plays after a text is sent. Applies right
+    away, no reboot.</p>
+  <div class="row"><label for="ms-sound">Play sound</label>
+    <select id="ms-sound"></select></div>
+  <div class="buttons">
+    <button id="ms-save" type="button">Save</button>
+    <button id="ms-reload" type="button">Reload</button>
+  </div>
+  <div id="ms-status" class="status">Loading…</div>
+
+  <h2>Notification tone</h2>
+  <p class="hint">Settings' "None" comes back as the default tone after every
+    reboot. "Make silent" sets a silent tone instead, which stays. Covers texts
+    and other notifications; vibration is unchanged. To undo, pick a tone in
+    Settings.</p>
+  <div id="nt-now" class="hint"></div>
+  <div class="buttons">
+    <button id="nt-silent" type="button">Make silent</button>
+    <button id="nt-reload" type="button">Reload</button>
+  </div>
+  <div id="nt-status" class="status">Loading…</div>
+
   <h2>Prediction rules</h2>
   <p class="hint">Predictive (T9) mode only. Reorders TouchPal's word list for a digit
     sequence, e.g. 4 → "I". Saved rules apply within ~1 second.</p>

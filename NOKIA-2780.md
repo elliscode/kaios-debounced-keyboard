@@ -6,7 +6,8 @@ Setup and deploy steps: SETUP.md. The other phones: BLU-B300V.md, IRIS-FLIP.md.
 ## The phone
 
 - KaiOS 3.1, Gecko 84, build `QKQ1.200623.002`.
-- Repo name: `nokia-2780`. Endpoints have no prefix (`/dN`, `/sN`, ...). Stock
+- Repo name: `nokia-2780`. Endpoints start with `n` (`/ndN`, `/nsN`, ...;
+  everything at once: `/nN`). Stock
   packages: `vendor/stock/`.
 - One camera, on the outside of the lid next to the small screen (SELFIE.md).
 

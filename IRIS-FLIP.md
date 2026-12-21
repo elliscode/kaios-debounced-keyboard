@@ -13,8 +13,8 @@ and Hold OK (no action) were tried and work; not every other change below was.
   Model `SH3320`, build `QKQ1.200623.002`. Outside screen on the lid.
 - No SIM slot, eSIM only (from the repo owner). Contacts still has its SIM
   contacts option.
-- Repo name: `iris-flip`. Endpoints are the Nokia's with an `i` in front
-  (`/idN`, `/isN`, ...). Stock packages: `vendor/iris-flip/`.
+- Repo name: `iris-flip`. Endpoints start with `i` (`/idN`, `/isN`, ...;
+  everything at once: `/iN`). Stock packages: `vendor/iris-flip/`.
 - Never deploy another phone's Gallery, Video, System or Launcher build to it.
 - On 2026-12-20 System, Launcher, Settings, Keyboard, Contacts and Gallery ran
   as they are in `/system`. Video and the assistant had been updated.

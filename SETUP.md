@@ -80,7 +80,7 @@ Verify from the phone side:
 
 ```sh
 ADB_VENDOR_KEYS=~/.config/kaios/adbkey adb -s <serial> shell \
-  'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8088/d'
+  'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8088/nd'
 ```
 
 It must print `200`.
@@ -107,17 +107,33 @@ It must print `200`.
 Still on the System page:
 
 ```
-javascript:import('http://127.0.0.1:8088/d')
+javascript:import('http://127.0.0.1:8088/nd')
 ```
 
-Watch:
+(`/bd` on the BLU, `/id` on the Iris.) Watch:
 
-- Mac server: `… /d -> build/nokia-2780/deploy_selfcontained.js`
+- Mac server: `… /nd -> build/nokia-2780/deploy_selfcontained.js`
   (`/bd -> build/blu-b300v/…` for the BLU, `/id -> build/iris-flip/…` for the Iris)
 - phone log: `adb -s <serial> logcat -s Gecko | grep kbdeploy` (or
   `adb logcat | grep kbdeploy`) → `[kbdeploy] … DEPLOY OK`
 
 If nothing happens, the loader in step 3 was not active. Redo step 3.
+
+**Everything at once (a fresh phone):** build every app for that phone first
+(`make build` plus `tools/build_media_apps.py --device <device> <apps>`), then
+
+```
+javascript:import('http://127.0.0.1:8088/b1')
+```
+
+(`/n1` Nokia, `/b1` BLU, `/i1` Iris; a new number each time). It runs that
+phone's deploys one after another, keyboard first and System last, and skips
+any app the phone already has in exactly this build. Follow it with
+`adb logcat | grep alldeploy`: the last line, `[alldeploy] DONE: …`, lists each
+app as `deployed`, `up to date` or `failed`. Then reboot once. Each app's own
+deploy line (`kbdeploy`, `gdeploy`, `adeploy`, …) has the details. The System
+build is included: on a phone whose System app was never patched, check
+OTHER_APPS.md's System warnings first.
 
 ## 5. Reboot and verify
 
@@ -155,7 +171,7 @@ Each phone is independent; the Mac server/build is shared.
 4. Configure each phone on its own `config.html`; config is per phone.
 
 If you serve multiple phones on different ports, use `--port 8089` and the URL
-`http://127.0.0.1:8089/d` for that phone's tunnel.
+`http://127.0.0.1:8089/nd` (or `/bd`, `/id`) for that phone's tunnel.
 
 ## Rollback
 
@@ -165,7 +181,7 @@ The stock keyboard symlink is preserved (first deploy: `keyboard.stock`; later:
 After JScalated's loader (step 3), run:
 
 ```
-javascript:import('http://127.0.0.1:8088/r')
+javascript:import('http://127.0.0.1:8088/nr')
 ```
 
 Reboot. Log tag: `[kbrecover]`.
@@ -200,9 +216,9 @@ Only needed if you edit files under `app/` or `devices/`.
 4. On the phone, do step 3 (JScalated loader), then deploy with a **number you
    haven't used before**, so the phone can't reuse a cached copy:
    ```
-   javascript:import('http://127.0.0.1:8088/d2')
+   javascript:import('http://127.0.0.1:8088/nd2')
    ```
-   (`/d3`, `/d4`, … next time). Check the log for `DEPLOY OK`.
+   (`/nd3`, `/nd4`, … next time). Check the log for `DEPLOY OK`.
 5. Reboot, then re-run `reverse-all.sh`.
 6. Open `http://keyboard.localhost/config.html` → **Refresh keyboard files**,
    then reboot once more. The keyboard otherwise can keep running the old
@@ -215,14 +231,14 @@ Settings and prediction rules saved on the phone survive a redeploy.
 - **No `adb devices` entry:** USB storage mode, data cable, or step 1/reboot not
   done. `unauthorized` means the JScalated key is not installed yet.
 - **Nothing after the import:** step 3 loader not active. Redo it on the same tab.
-- **Import seems cached:** use a numbered alias (`/d2`, `/d3`, …; rollback `/r2`).
+- **Import seems cached:** use a numbered alias (`/nd2`, `/nd3`, …; rollback `/nr2`).
 - **Port 8088 busy:** `pkill -f tools/serve.py` or use `--port 8089` and update
   the URL. If the Mac firewall prompts, allow Python.
 - **No pink bar after reboot:** deploy didn't land; check `[kbdeploy]` and repeat
-  steps 3–5. If the keyboard is missing, run `/r` and reboot.
+  steps 3–5. If the keyboard is missing, run `/nr` and reboot.
 - **Bar is the old bright pink, or a change you made doesn't show:** the phone
   got an older build. Check `make build` ran, then redeploy with a fresh
-  `/dN` number and reboot.
+  `/ndN` number and reboot.
 - **Check what actually loaded:** after a reboot, open any text field and run
   `adb logcat -d | grep "debounce] boot"`. `index.html is current` is normal.
   `index.html is a stale cached copy` means the phone reused an old cached
@@ -236,7 +252,7 @@ Settings and prediction rules saved on the phone survive a redeploy.
   remembers the last URL), and that the phone runs a build with the
   cache-busting Load (error starts "Load failed after 3 tries"). See
   NOTES.md → Loading rules over the network.
-- **`/dN` does nothing and there's no `[kbdeploy]` line:** `adb reverse` was
+- **`/ndN` does nothing and there's no `[kbdeploy]` line:** `adb reverse` was
   dropped (unplugging the phone does this too). Check `adb reverse --list`,
   run `reverse-all.sh`, deploy with a new number.
 - **`[kbdeploy]` lines are missing from `adb logcat -d`:** the phone's log

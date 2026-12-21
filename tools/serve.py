@@ -1,40 +1,31 @@
 #!/usr/bin/env python3
-"""serve.py — one-file dev server for the keyboard deploy.
+"""serve.py — one-file dev server for the phone deploys.
 
-Serves:
-  Nokia 2780:
-  /d   the self-contained deploy module (zip embedded, cache-busted by path)
-  /r   the rollback script (restores the stock keyboard symlink)
-  /g   Gallery deploy   (build/deploy_gallery.js,  tools/build_media_apps.py)
-  /h   Gallery rollback (build/recover_gallery.js)
-  /v   Video deploy     (build/deploy_video.js)
-  /w   Video rollback   (build/recover_video.js)
-  /l   read-only listing of vroot (deploy/vroot_list.js)
-  /s   System app deploy (browser Top Sites); test on a spare phone first
-  /t   System app rollback (only works while the System app still runs)
-  /p   Launcher deploy (quick dial key actions); test on a spare phone first
-  /q   Launcher rollback
-  BLU B300V (the Nokia letter with a b in front; B works too):
-  /bd  keyboard deploy   (build/blu-b300v/deploy_selfcontained.js)
-  /br  keyboard rollback (same script as /r)
-  /bl  listing of vroot  (same script as /l)
-  /bg  Gallery deploy    (build/blu-b300v/deploy_gallery.js)
-  /bh  Gallery rollback  (build/blu-b300v/recover_gallery.js)
-  /bv  Video deploy      (build/blu-b300v/deploy_video.js)
-  /bw  Video rollback    (build/blu-b300v/recover_video.js)
-  /bs  System app deploy   (build/blu-b300v/deploy_system.js)
-  /bt  System app rollback (only works while the System app still runs)
-  /bp  Launcher deploy     (build/blu-b300v/deploy_launcher.js)
-  /bq  Launcher rollback
-  /bc  Contacts deploy     (build/blu-b300v/deploy_contact.js), BLU only
-  /bk  Contacts rollback
-  /be  Settings deploy     (build/blu-b300v/deploy_settings.js), BLU only
-  /bf  Settings rollback
-  Iris Flip (the Nokia letter with an i in front; I works too):
-  /id /ir keyboard, /ig /ih Gallery, /iv /iw Video, /is /it System,
-  /ip /iq Launcher, /il listing of vroot (files in build/iris-flip/)
-  Each also answers with any number after the letter (/d7, /bd2, /g3, ...), so every
-  import can use a URL the phone has never seen.
+Every address starts with the phone: n (Nokia 2780), b (BLU B300V), i (Iris
+Flip). Upper case works too. Each answers with any number after it (/nd7,
+/bg3, ...), so every import can use a URL the phone has never seen.
+
+Full deploy, one per phone:
+  /n  /b  /i   every app built for that phone, one after another (keyboard
+               first, System last). Apps the phone already has in exactly this
+               build are skipped ("UP TO DATE"). Log tag [alldeploy]; the last
+               line lists what happened to each app. Reboot once afterwards.
+
+Per app (the phone letter, then):
+  d  keyboard deploy   (build/<device>/deploy_selfcontained.js)
+  r  keyboard rollback (deploy/fs_recover.js)
+  l  read-only listing of vroot (deploy/vroot_list.js)
+  g  Gallery deploy      h  Gallery rollback
+  v  Video deploy        w  Video rollback
+  s  System app deploy   t  System app rollback (only works while System runs)
+  p  Launcher deploy     q  Launcher rollback
+  a  Clock deploy        u  Clock rollback
+  BLU only:
+  c  Contacts deploy     k  Contacts rollback
+  e  Settings deploy     f  Settings rollback
+  Nokia files: build/nokia-2780/deploy_selfcontained.js for the keyboard,
+  build/deploy_<app>.js and build/recover_<app>.js for the rest. BLU and Iris:
+  build/<device>/.
   /    anything else from this repo (handy for reading files)
 
 Run on the Mac:
@@ -42,6 +33,7 @@ Run on the Mac:
     python3 tools/serve.py --bind 0.0.0.0  # LAN access instead
 """
 import argparse
+import json
 import os
 import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -49,19 +41,22 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 ALIASES = {
-    "/d": "build/nokia-2780/deploy_selfcontained.js",
-    "/r": "deploy/fs_recover.js",
-    "/g": "build/deploy_gallery.js",
-    "/h": "build/recover_gallery.js",
-    "/v": "build/deploy_video.js",
-    "/w": "build/recover_video.js",
-    "/l": "deploy/vroot_list.js",
-    "/s": "build/deploy_system.js",
-    "/t": "build/recover_system.js",
-    "/p": "build/deploy_launcher.js",
-    "/q": "build/recover_launcher.js",
+    "/nd": "build/nokia-2780/deploy_selfcontained.js",
+    "/nr": "deploy/fs_recover.js",
+    "/nl": "deploy/vroot_list.js",
+    "/ng": "build/deploy_gallery.js",
+    "/nh": "build/recover_gallery.js",
+    "/nv": "build/deploy_video.js",
+    "/nw": "build/recover_video.js",
+    "/ns": "build/deploy_system.js",
+    "/nt": "build/recover_system.js",
+    "/np": "build/deploy_launcher.js",
+    "/nq": "build/recover_launcher.js",
+    "/na": "build/deploy_clock.js",
+    "/nu": "build/recover_clock.js",
     "/bd": "build/blu-b300v/deploy_selfcontained.js",
     "/br": "deploy/fs_recover.js",
+    "/bl": "deploy/vroot_list.js",
     "/bg": "build/blu-b300v/deploy_gallery.js",
     "/bh": "build/blu-b300v/recover_gallery.js",
     "/bv": "build/blu-b300v/deploy_video.js",
@@ -74,9 +69,11 @@ ALIASES = {
     "/bk": "build/blu-b300v/recover_contact.js",
     "/be": "build/blu-b300v/deploy_settings.js",
     "/bf": "build/blu-b300v/recover_settings.js",
-    "/bl": "deploy/vroot_list.js",
+    "/ba": "build/blu-b300v/deploy_clock.js",
+    "/bu": "build/blu-b300v/recover_clock.js",
     "/id": "build/iris-flip/deploy_selfcontained.js",
     "/ir": "deploy/fs_recover.js",
+    "/il": "deploy/vroot_list.js",
     "/ig": "build/iris-flip/deploy_gallery.js",
     "/ih": "build/iris-flip/recover_gallery.js",
     "/iv": "build/iris-flip/deploy_video.js",
@@ -85,8 +82,53 @@ ALIASES = {
     "/it": "build/iris-flip/recover_system.js",
     "/ip": "build/iris-flip/deploy_launcher.js",
     "/iq": "build/iris-flip/recover_launcher.js",
-    "/il": "deploy/vroot_list.js",
+    "/ia": "build/iris-flip/deploy_clock.js",
+    "/iu": "build/iris-flip/recover_clock.js",
 }
+
+PHONES = {"n": "Nokia 2780", "b": "BLU B300V", "i": "Iris Flip"}
+
+
+def full_deploy(phone):
+    """The full deploy for one phone: imports each of its deploy modules in
+    turn (keyboard first, System last) and waits for each one's result. Only
+    modules whose file exists are listed, so an app never built is left out."""
+    steps = []
+    for key, target in ALIASES.items():
+        name = os.path.basename(target)
+        if key[1] != phone or not name.startswith("deploy_"):
+            continue
+        if not os.path.exists(os.path.join(ROOT, target)):
+            continue
+        app = "keyboard" if name == "deploy_selfcontained.js" else name[len("deploy_"):-3]
+        steps.append((key[2], app))
+    steps.sort(key=lambda s: (s[1] != "keyboard", s[1] == "system", s[1]))
+    return """// Full deploy for %s, generated by tools/serve.py.
+const PHONE = %s;
+const STEPS = %s;
+const N = Date.now();
+const ORIGIN = new URL(import.meta.url).origin;
+function rep(msg) { try { console.log("[alldeploy] " + msg); } catch (e) {} }
+(async () => {
+  rep("start: " + STEPS.map((s) => s[1]).join(", "));
+  const done = [];
+  for (const [letter, app] of STEPS) {
+    rep(app + ": loading " + PHONE + letter);
+    let r;
+    try {
+      r = await (await import(ORIGIN + "/" + PHONE + letter + N)).result;
+    } catch (e) {
+      r = "failed to load (" + e + ")";
+    }
+    rep(app + ": " + r);
+    done.push(app + " " + r);
+  }
+  const changed = done.some((d) => / deployed$/.test(d));
+  const failed = done.some((d) => / failed/.test(d));
+  rep((failed ? "FINISHED WITH ERRORS: " : "DONE: ") + done.join(", ") +
+      (changed ? " — reboot the phone" : " — nothing changed"));
+})();
+""" % (PHONES[phone], json.dumps(phone), json.dumps(steps))
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -100,10 +142,25 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Expires", "0")
         super().end_headers()
 
+    def send_js(self, data, label):
+        data = data.encode() if isinstance(data, str) else data
+        self.send_response(200)
+        self.send_header("Content-Type", "text/javascript; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+        print(f"{self.path} -> {label}", flush=True)
+
     def do_GET(self):
         path = self.path.split("?")[0]
-        # Numbered aliases: /d2, /bd2, /g3, ... (avoid any cached module URL).
-        m = re.match(r"^/([bBiI]?)([a-z])\d*$", path)
+        # Full deploy: /n, /b, /i with any number (/b7).
+        m = re.match(r"^/([nNbBiI])\d*$", path)
+        if m:
+            phone = m.group(1).lower()
+            self.send_js(full_deploy(phone), f"full deploy for {PHONES[phone]}")
+            return
+        # Per app: /nd2, /bg3, ... (a new number avoids any cached module URL).
+        m = re.match(r"^/([nNbBiI])([a-z])\d*$", path)
         target = ALIASES.get("/" + m.group(1).lower() + m.group(2)) if m else None
         if target:
             try:
@@ -112,12 +169,13 @@ class Handler(SimpleHTTPRequestHandler):
             except OSError:
                 self.send_error(404)
                 return
-            self.send_response(200)
-            self.send_header("Content-Type", "text/javascript; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-            print(f"{path} -> {target}", flush=True)
+            self.send_js(data, target)
+            return
+        # The old Nokia addresses had no phone letter.
+        if re.match(r"^/[a-z]\d*$", path):
+            print(f"{path}: no such address. Every address starts with the phone now: "
+                  f"n{path[1:]} (Nokia), b{path[1:]} (BLU), i{path[1:]} (Iris)", flush=True)
+            self.send_error(404)
             return
         super().do_GET()
 
@@ -134,11 +192,11 @@ def main():
     httpd = ThreadingHTTPServer((args.bind, args.port), Handler)
     host = args.bind if args.bind != "0.0.0.0" else "<your-LAN-IP>"
     print(f"serving {ROOT}", flush=True)
-    for name, b in (("Nokia 2780", ""), ("BLU B300V", "b"), ("Iris Flip", "i")):
-        print(f"{name}: deploy   javascript:import('http://{host}:{args.port}/{b}d1')", flush=True)
-        print(f"{name}: rollback javascript:import('http://{host}:{args.port}/{b}r1')", flush=True)
-    print("deploy/rollback: gallery /gN /hN, video /vN /wN, launcher /pN /qN, system /sN /tN", flush=True)
-    print("BLU: the same with a b in front (/bgN, ...); Iris: with an i (/igN, ...)", flush=True)
+    for b, name in PHONES.items():
+        print(f"{name}: everything javascript:import('http://{host}:{args.port}/{b}1')", flush=True)
+        print(f"{name}: keyboard   javascript:import('http://{host}:{args.port}/{b}d1')", flush=True)
+    print("per app: d keyboard, g gallery, v video, s system, p launcher; "
+          "BLU also c contacts, e settings, a clock (rollbacks: tools/serve.py)", flush=True)
     httpd.serve_forever()
 
 

@@ -1,6 +1,6 @@
 /**
  * helpkey_config.js: the "Quick dial key", "Home screen keys" and "Side menu"
- * sections of config.html, and "Browser start page".
+ * sections of config.html, "Browser start page", "Message sent sound" and "Notification tone".
  *
  * Writes the system settings helpkey.action.{single,double,triple,long} and
  * homekey.action.{up,down,left,right} that the patched Launcher
@@ -17,6 +17,16 @@
  * Browser start page: writes browser.homepage.url, which the stock System app
  * reads when it starts (no patch). Empty = the browser's pinned sites page.
  * The BLU ships with https://www.google.com/.
+ *
+ * Message sent sound: writes message.sent-sound.enabled, which the stock
+ * Messages app reads and watches (send_normal_manager.js,
+ * notification_send.js), so no patch and no reboot. Unset = plays. KaiOS took
+ * the switch out of Settings (Sound > Other Sounds).
+ *
+ * Notification tone: Settings' "None" saves notification.ringtone = null,
+ * and the phone puts the default tone back at boot while the name still says
+ * "None". "Make silent" sets it to sounds/silent.ogg in this package instead
+ * (a real address, so it stays), with the name "Silent".
  *
  * Side menu: writes home.customization.sidemenu, a setting the stock Launcher
  * reads when it starts (so a reboot is needed; no patch). It's a list of
@@ -315,6 +325,115 @@
     return { load: load, setStatus: setStatus };
   }
 
+  // ------------------------------------------------ message sent sound
+  function makeSentSound() {
+    var SETTING = "message.sent-sound.enabled";
+    var statusEl = document.getElementById("ms-status");
+    var sel = document.getElementById("ms-sound");
+
+    function setStatus(text, isError) {
+      statusEl.textContent = text;
+      statusEl.className = "status" + (isError ? " error" : "");
+    }
+
+    function load() {
+      if (!ready) return Promise.resolve();
+      setStatus("Reading settings…");
+      return get(SETTING).then(function (v) {
+        // Unset: Messages' stock default is to play it.
+        sel.value = v === false ? "off" : "on";
+        setStatus("Loaded.");
+      }).catch(function (e) {
+        setStatus("Couldn't read settings: " + (e && (e.message || e)), true);
+      });
+    }
+
+    function save() {
+      if (!ready) { setStatus("The settings service isn't connected yet.", true); return; }
+      var value = sel.value === "on";
+      setStatus("Saving…");
+      Promise.resolve(window.SettingsObserver.setValue([{ name: SETTING, value: value }])).then(function () {
+        return get(SETTING);
+      }).then(function (back) {
+        if (back === value) setStatus("Saved. Applies to the next message sent.");
+        else setStatus("Saved, but reading it back gave a different value.", true);
+      }).catch(function (e) {
+        setStatus("Save failed: " + (e && (e.message || e)), true);
+      });
+    }
+
+    addOption(sel, "on", "On (stock)");
+    addOption(sel, "off", "Off");
+    sel.value = "on";
+    document.getElementById("ms-save").addEventListener("click", save);
+    document.getElementById("ms-reload").addEventListener("click", load);
+
+    return { load: load, setStatus: setStatus };
+  }
+
+  // ------------------------------------------------ notification tone
+  // Settings' "None" stores notification.ringtone = null, which the phone
+  // replaces with the default tone at boot (the name stays "None"). A real
+  // address survives: a silent file shipped in this package.
+  var SILENT_TONE = "http://keyboard.localhost/sounds/silent.ogg";
+
+  function makeNotificationTone() {
+    var TONE = "notification.ringtone";
+    var statusEl = document.getElementById("nt-status");
+    var nowEl = document.getElementById("nt-now");
+
+    function setStatus(text, isError) {
+      statusEl.textContent = text;
+      statusEl.className = "status" + (isError ? " error" : "");
+    }
+
+    function describe(v) {
+      if (v === SILENT_TONE) return "Now: silent (set here).";
+      if (v === null || v === undefined || v === "") {
+        return "Now: None, which turns into the default tone at the next reboot.";
+      }
+      if (typeof v !== "string") return "Now: a tone file picked in Settings.";
+      return "Now: " + decodeURIComponent(v.slice(v.lastIndexOf("/") + 1)) + ".";
+    }
+
+    function load() {
+      if (!ready) return Promise.resolve();
+      setStatus("Reading settings…");
+      return get(TONE).then(function (v) {
+        nowEl.textContent = describe(v);
+        setStatus("Loaded.");
+      }).catch(function (e) {
+        setStatus("Couldn't read settings: " + (e && (e.message || e)), true);
+      });
+    }
+
+    function silent() {
+      if (!ready) { setStatus("The settings service isn't connected yet.", true); return; }
+      setStatus("Saving…");
+      // Name and id as Settings writes them, so its Tones page shows "Silent"
+      // and the picker marks None.
+      Promise.resolve(window.SettingsObserver.setValue([
+        { name: TONE, value: SILENT_TONE },
+        { name: TONE + ".name", value: "Silent" },
+        { name: TONE + ".id", value: "none:none" }
+      ])).then(function () {
+        return get(TONE);
+      }).then(function (back) {
+        nowEl.textContent = describe(back);
+        if (back === SILENT_TONE) setStatus("Saved. Applies right away and stays after a reboot.");
+        else setStatus("Saved, but reading it back gave a different value.", true);
+      }).catch(function (e) {
+        setStatus("Save failed: " + (e && (e.message || e)), true);
+      });
+    }
+
+    nowEl.textContent = "";
+    document.getElementById("nt-silent").addEventListener("click", silent);
+    document.getElementById("nt-reload").addEventListener("click", load);
+
+    return { load: load, setStatus: setStatus };
+  }
+
   // Texts that differ per phone.
   function describeDevice() {
     if (!DEVICE.heartKey) document.getElementById("fk-section").style.display = "none";
@@ -335,7 +454,9 @@
         ["sidemenu", "Open side menu"]
       ]),
       makeSideMenu(),
-      makeBrowserHome()
+      makeBrowserHome(),
+      makeSentSound(),
+      makeNotificationTone()
     ];
     if (DEVICE.heartKey) {
       sections.push(makeSection("fk", "favkey.action.", ["press"], [["flashlight", "Flashlight on/off"]]));

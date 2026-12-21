@@ -183,8 +183,8 @@ without the other's edits undoes it.
   `media/dial_debounce.js` and `media/helpkey.js` and applies all three
   anchor edits. If this is built before the debounce, build it so the
   debounce can be added to the same entry later.
-- Same endpoints, log tags and `.gitignore` entries as DIALER.md: `/pN`
-  deploy, `/qN` rollback, `ldeploy` / `lrecover`. Add log tag `helpkey`.
+- Same endpoints, log tags and `.gitignore` entries as DIALER.md: `/npN`
+  deploy, `/nqN` rollback, `ldeploy` / `lrecover`. Add log tag `helpkey`.
 - Update OTHER_APPS.md, CLAUDE.md and README.md (the config page section).
 
 ## Checks before deploying
@@ -234,7 +234,7 @@ After deploying and rebooting (`adb logcat -d | grep -E "ldeploy|helpkey"`):
 ## Risks
 
 - Same as DIALER.md: the Launcher is the home screen. If the patched one
-  doesn't start, getting to the browser to run `/qN` is hard. Test on a
+  doesn't start, getting to the browser to run `/nqN` is hard. Test on a
   spare phone first.
 - An action that throws is caught in `__helpKey`, so it can't break the
   stock press handling or the rest of the Launcher.

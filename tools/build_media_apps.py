@@ -5,11 +5,13 @@ System, Launcher) and their deploy + rollback modules.
 For the BLU B300V (--device blu-b300v) the input is
 vendor/blu-b300v/<app>/ and the output build/blu-b300v/<app>/,
 build/blu-b300v/deploy_<app>.js (/bgN, /bvN, /bsN, /bpN) and
-recover_<app>.js (/bhN, /bwN, /btN, /bqN). BLU only: contact (/bcN, /bkN)
-and settings (/beN, /bfN).
+recover_<app>.js (/bhN, /bwN, /btN, /bqN). BLU only: contact (/bcN, /bkN),
+settings (/beN, /bfN). Clock: Nokia (/naN, /nuN), BLU (/baN, /buN) and Iris
+(/iaN, /iuN).
 
 For the Iris Flip (--device iris-flip): vendor/iris-flip/<app>/ in,
-build/iris-flip/ out, the Nokia's letters with an i in front (/igN, /ihN, ...).
+build/iris-flip/ out, the same letters with an i in front (/igN, /ihN, ...); the Nokia's
+start with n (/ngN, /nhN, ...). tools/serve.py lists them all.
 
 Nokia 2780 (default):
 Input:  vendor/stock/<app>/application.zip + manifest.webmanifest
@@ -18,8 +20,8 @@ Input:  vendor/stock/<app>/application.zip + manifest.webmanifest
         media/perf_log.js (timing logger), media/helpkey.js (launcher),
         media/homekey_system.js (system)
 Output: build/<app>/application.zip     patched + META-INF shim
-        build/deploy_<app>.js           self-contained deploy (served as /gN, /vN)
-        build/recover_<app>.js          rollback (served as /hN, /wN)
+        build/deploy_<app>.js           self-contained deploy (served as /ngN, /nvN)
+        build/recover_<app>.js          rollback (served as /nhN, /nwN)
 
 Each edit is an exact string replacement that must match exactly once, so a
 different stock build fails loudly instead of being patched in the wrong place.
@@ -184,7 +186,7 @@ APPS = {
         ],
     },
     # The System app (it contains the browser). CAREFUL: a System app that
-    # fails to start can't run the rollback (/tN runs on the System page).
+    # fails to start can't run the rollback (/ntN runs on the System page).
     # Test on a spare phone. No timing logger, no MediaDB copy.
     "system": {
         "deploy_tag": "sdeploy",
@@ -300,7 +302,7 @@ APPS = {
         ],
     },
     # The Launcher (home screen + dialer). CAREFUL: if it doesn't start, it is
-    # hard to reach the browser to run the rollback (/qN). Test on a spare
+    # hard to reach the browser to run the rollback (/nqN). Test on a spare
     # phone. HELPKEY.md: quick dial key and arrow key actions. DIALER.md (dialer debounce,
     # not built yet) patches the same bundle and goes into this entry too.
     "launcher": {
@@ -341,6 +343,66 @@ def without(edits, *starts):
             sys.exit(f"without(): {len(hits)} edits start with {start!r} (expected 1)")
         edits = [e for e in edits if e is not hits[0]]
     return edits
+
+
+def clock_tone_edits(tones, last=("alarm_clock2.ogg", "alarm_clock2_ogg", "alarm_clock2")):
+    """Clock: more alarm tones. tones: (value, l10n id, label), added after the
+    stock list's last entry, last = (value, l10n id, label). A value is a file in http://shared.localhost/resources/media/alarms/,
+    or an address in the Clock package (starts with /, like /sounds/x.ogg).
+    The list is in four places (alarm edit + Clock settings, each as a panel
+    file and inlined in main.js); normalizeSound resets any tone it doesn't
+    know to the default, and the labels come from locales-obj."""
+    def items(edit_panel, nl):
+        out = ""
+        for value, lid, _ in tones:
+            if edit_panel:
+                out += (f'{nl}    <li id="{lid}" class="navigation" value="{value}" role="menuitem" tabindex="1">{nl}'
+                        f'      <div class="clsNewSoundLabel" data-l10n-id="{lid}"></div>{nl}')
+            else:
+                out += (f'{nl}    <li class="navigation" value="{value}" tabindex="1" role="menuitem">{nl}'
+                        f'      <div class="clsSoundLabel" data-l10n-id="{lid}"></div>{nl}')
+            out += f'      <div class="clsSoundBackIcon" data-icon="radio-off"></div>{nl}    </li>'
+        return out
+
+    edits = []
+    for panel, edit_panel in (("alarm_edit", True), ("alarm_settings", False)):
+        for rel, nl in ((f"js/panels/{panel}/panel.html", "\n"), (f"js/panels/{panel}/main.js", "\\n")):
+            cls = "clsNewSoundLabel" if edit_panel else "clsSoundLabel"
+            tail = (f'<div class="{cls}" data-l10n-id="{last[1]}"></div>{nl}'
+                    f'      <div class="clsSoundBackIcon soundChecked" data-icon="radio-on"></div>{nl}    </li>')
+            end = f"{nl}  </ul>"
+            edits.append((rel, tail + end, tail + items(edit_panel, nl) + end))
+    known = "".join(f",\n    '{value}': '{lid}'" for value, lid, _ in tones)
+    known_last = f"    '{last[0]}': '{last[1]}'"
+    edits.append(("js/startup.js", known_last + "\n  };", known_last + known + "\n  };"))
+    edits.append(("js/startup.js",
+                  "this._audio.src = 'http://shared.localhost/resources/media/alarms/' + ringtoneName;",
+                  "this._audio.src = ringtoneName.charAt(0) === '/' ? ringtoneName : "
+                  "'http://shared.localhost/resources/media/alarms/' + ringtoneName; // [patched] our own tones"))
+    labels = "".join(',{"$i":"%s","$v":"%s"}' % (lid, label) for _, lid, label in tones)
+    label_last = '{"$i":"%s","$v":"%s"}' % (last[1], last[2])
+    for lang in ("en-US", "es-US"):
+        edits.append((f"locales-obj/{lang}.json", label_last, label_last + labels))
+    return edits
+
+
+# Our own alarm tones (files in media/sounds/), for every phone's Clock.
+OUR_ALARM_TONES = [("/sounds/nuclear.ogg", "nuclear_ogg", "Nuclear")]
+OUR_ALARM_FILES = {"sounds/nuclear.ogg": os.path.join("media", "sounds", "nuclear.ogg")}
+
+# Nokia Clock: it already lists all 9 of the phone's alarm tones (ac_africa …
+# ac_woody); this adds ours after them.
+APPS["clock"] = {
+    "deploy_tag": "adeploy",
+    "recover_tag": "arecover",
+    "add": OUR_ALARM_FILES,
+    "edits": clock_tone_edits(OUR_ALARM_TONES, last=("ac_woody.ogg", "ac_woody_ogg", "Woody")),
+}
+
+# The BLU's own alarm tones (shared app) that its Clock doesn't list, plus ours.
+BLU_ALARM_TONES = [(f"{n}.ogg", f"{n.lower()}_ogg", n) for n in
+                   ("Arabesque", "Cheerful", "Crystal", "Flow", "Morning", "Remind",
+                    "Repeat", "Trip", "Vitality")] + OUR_ALARM_TONES
 
 
 BLU_APPS = {
@@ -479,6 +541,14 @@ BLU_APPS = {
              "      panel.querySelector('li#supl.apn-optional').classList.add('hidden');\n",
              "      // [patched] Message and A-GPS settings stay listed\n"),
         ],
+    },
+    # Clock: the alarm and timer tone lists get the 9 alarm tones the BLU has
+    # but its Clock doesn't offer, and media/sounds/nuclear.ogg.
+    "clock": {
+        "deploy_tag": "adeploy",
+        "recover_tag": "arecover",
+        "add": OUR_ALARM_FILES,
+        "edits": clock_tone_edits(BLU_ALARM_TONES),
     },
     # The Nokia's System edits, minus the outside screen wallpaper (the BLU's
     # stock code already listens for it), and with three rewritten for this
@@ -628,6 +698,11 @@ IRIS_APPS = {
     },
 }
 
+# Iris Clock: the same stock Clock list as the Nokia's (its 9 ac_* tones), so
+# the same edits add ours.
+IRIS_APPS["clock"] = APPS["clock"]
+
+
 # Per device: app table, stock packages, output directory, default apps.
 DEVICES = {
     "nokia-2780": (APPS, os.path.join(ROOT, "vendor", "stock"),
@@ -702,6 +777,12 @@ def build(app, device):
             shutil.copyfile(src, dst)
         else:
             open(os.path.join(work, rel), "w", encoding="utf-8").write(new)
+    for rel, ours in cfg.get("add", {}).items():  # new files, copied from the repo
+        dst = os.path.join(work, rel)
+        if os.path.exists(dst):
+            sys.exit(f"{rel} is already in {stock_zip}")
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(os.path.join(ROOT, ours), dst)
 
     # 1. Timing logger (gallery / video only).
     if cfg.get("perf_tag"):

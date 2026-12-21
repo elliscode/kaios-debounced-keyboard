@@ -74,8 +74,8 @@ that key, measured down to down. Different keys are never blocked, so a fast
    step 1. Run it only when named: `python3 tools/build_media_apps.py launcher`.
    HELPKEY.md (quick dial key remap) patches the same Launcher bundle, so
    both changes go into this one entry.
-4. Endpoints in `tools/serve.py`: `/pN` deploy (`build/deploy_launcher.js`)
-   and `/qN` rollback (`build/recover_launcher.js`). Log tags `ldeploy` and
+4. Endpoints in `tools/serve.py`: `/npN` deploy (`build/deploy_launcher.js`)
+   and `/nqN` rollback (`build/recover_launcher.js`). Log tags `ldeploy` and
    `lrecover`.
 5. Add `/build/launcher/`, `/build/deploy_launcher.js` and
    `/build/recover_launcher.js` to `.gitignore` (they contain KaiOS's code).
@@ -106,7 +106,7 @@ setting. Nothing so far shows a write from that page working.
 ## Risks
 
 - The Launcher is the home screen. If a patched Launcher doesn't start, it
-  may be hard to reach the browser to run the rollback (`/qN`). Keep the
+  may be hard to reach the browser to run the rollback (`/nqN`). Keep the
   change small, and test on a spare phone first.
 - Before deploying to a phone, compare the SHA-256 of that phone's
   `/system/b2g/webapps/launcher/application.zip` with the stock copy the

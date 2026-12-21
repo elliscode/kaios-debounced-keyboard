@@ -7,13 +7,13 @@ without root and without touching `/system`.
 
 | App | What the patch does | Deploy | Rollback | Log tags |
 | --- | --- | --- | --- | --- |
-| Gallery | Opens and lists photos faster | `/gN` | `/hN` | `gdeploy`, `grecover`, `gperf` |
-| Video | Opens faster, and fixes the list stopping at 10 videos | `/vN` | `/wN` | `vdeploy`, `vrecover`, `vperf` |
-| System | Browser: Top Sites grow by rows of 3, no KaiStore apps row. Outside screen shows the wallpaper. Volume keys do nothing with the lid closed. Quick settings can move to another home screen arrow | `/sN` | `/tN` | `sdeploy`, `srecover` |
-| Launcher (home screen) | The quick dial key runs an action you pick for 1, 2, 3 presses and a long press, and so do the home screen arrows | `/pN` | `/qN` | `ldeploy`, `lrecover`, `helpkey` |
+| Gallery | Opens and lists photos faster | `/ngN` | `/nhN` | `gdeploy`, `grecover`, `gperf` |
+| Video | Opens faster, and fixes the list stopping at 10 videos | `/nvN` | `/nwN` | `vdeploy`, `vrecover`, `vperf` |
+| System | Browser: Top Sites grow by rows of 3, no KaiStore apps row. Outside screen shows the wallpaper. Volume keys do nothing with the lid closed. Quick settings can move to another home screen arrow | `/nsN` | `/ntN` | `sdeploy`, `srecover` |
+| Launcher (home screen) | The quick dial key runs an action you pick for 1, 2, 3 presses and a long press, and so do the home screen arrows | `/npN` | `/nqN` | `ldeploy`, `lrecover`, `helpkey` |
 
-`N` is any number you haven't used before (`/g1`, `/g2`, …), as with the
-keyboard's `/dN`.
+`N` is any number you haven't used before (`/ng1`, `/ng2`, …), as with the
+keyboard's `/ndN`.
 
 ## Gallery and Video
 
@@ -64,7 +64,7 @@ Notifications → **Show on lock screen** = Yes (setting
 `lockscreen.notifications-preview.enabled`).
 
 **Be careful with this one.** If a patched System app doesn't start, the
-rollback (`/tN`) can't run, because it runs on the System page. The only way
+rollback (`/ntN`) can't run, because it runs on the System page. The only way
 back is a factory reset. Test on a spare phone first. Before deploying to a
 phone, check that its `/system/b2g/webapps/system/application.zip` has the
 same SHA-256 as `vendor/stock/system/SHA256SUMS.txt`. A different hash means
@@ -88,7 +88,7 @@ settings (`helpkey.action.*`) and apply on the next press, with no reboot.
   quick settings, Left the side menu, Right Contacts. Arrows can also open the
   side menu or quick settings. Quick settings belongs to the System app, so
   moving it to another arrow, or off Down, also needs the System patch
-  (`/sN`).
+  (`/nsN`).
 - **Side menu** on `config.html` picks the five apps in the home screen's side
   menu. It's a stock setting, so it applies after a reboot and doesn't need
   the patch, except for the list of installed apps to choose from.
@@ -100,7 +100,7 @@ into this same build.
 
 **Be careful with this one too.** The Launcher is the home screen. If a
 patched one doesn't start, it can be hard to get to the browser to run the
-rollback (`/qN`). Compare the phone's
+rollback (`/nqN`). Compare the phone's
 `/system/b2g/webapps/launcher/application.zip` SHA-256 with
 `vendor/stock/launcher/SHA256SUMS.txt` before deploying.
 
@@ -127,10 +127,10 @@ Same steps as the keyboard (SETUP.md):
 
 1. `python3 tools/serve.py` on the Mac, and `tools/reverse-all.sh`.
 2. On the phone, load JScalated on the System page.
-3. `javascript:import('http://127.0.0.1:8088/g1')` (or `/v1`, `/s1`, `/p1`, …).
+3. `javascript:import('http://127.0.0.1:8088/ng1')` (or `/nv1`, `/ns1`, `/np1`, …).
 4. Reboot. The new code runs only after a reboot.
 
-To roll back, do the same with the rollback endpoint (`/h1`, `/w1`, `/t1`, `/q1`),
+To roll back, do the same with the rollback endpoint (`/nh1`, `/nw1`, `/nt1`, `/nq1`),
 then reboot.
 
 Check that a deploy landed with `adb logcat -d | grep gdeploy` (or `vdeploy`,

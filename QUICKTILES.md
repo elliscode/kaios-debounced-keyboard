@@ -164,7 +164,7 @@ A **Quick settings tiles** section in `app/config.html` and
   web page (enter address)".
 - Don't save if the same tile is in two slots.
 - A "Stock tiles" button that sets all six back to `default`.
-- A hint that it needs the patched System app (`/sN`), and that changes show
+- A hint that it needs the patched System app (`/nsN`), and that changes show
   the next time the panel opens.
 
 `helpkey.apps` is written by the patched Launcher, so the app list needs that
@@ -214,10 +214,10 @@ and every arrow direction, including onto and off the volume bar.
 
 ## Deploy and risk
 
-- Deploy the keyboard (`/dN`, config page) and the System app (`/sN`), then
+- Deploy the keyboard (`/ndN`, config page) and the System app (`/nsN`), then
   reboot. The Launcher doesn't change.
 - **A System app that doesn't start means a factory reset**: the rollback
-  (`/tN`) runs on the System page. This patch is in the System app's main
+  (`/ntN`) runs on the System page. This patch is in the System app's main
   bundle, so a load-time error there is worse than one in
   `js/homescreen_handler.js`. Wrap everything in `try`/`catch`.
 - Spare phone first. Compare its `/system/b2g/webapps/system/application.zip`

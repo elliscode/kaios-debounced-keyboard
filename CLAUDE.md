@@ -12,11 +12,23 @@ Settings and prediction rules: README.md.
   `keypad_maps.js`, `imeconnect_sdk.js`, `keypad.json`), and
   `devices/<device>/append/` holds text added to the end of a shared file. A
   file can't be in both `app/` and a device's `keyboard/`: the build stops.
-- Devices: `nokia-2780` (`/dN`, `/rN`), `blu-b300v` (`/bdN`, `/brN`: the
-  Nokia letter with a `b` in front) and `iris-flip` (`/idN`, `/irN`: an `i`). The log line `[kbdeploy] build device=…`
+- Devices: `nokia-2780` (`/ndN`, `/nrN`), `blu-b300v` (`/bdN`, `/brN`) and
+  `iris-flip` (`/idN`, `/irN`). Every address starts with the phone's letter
+  (`n`, `b`, `i`), then the app's. The log line `[kbdeploy] build device=…`
   says which build was deployed.
+- **Full deploy per phone: `/nN`, `/bN`, `/iN`** (tools/serve.py). Loads each
+  of that phone's built deploys in turn, keyboard first and System last, and
+  waits for each. Log tag `[alldeploy]`; its last line lists every app as
+  `deployed`, `up to date` or `failed`. Every deploy (full or per app) skips an
+  app whose zip and manifest on the phone are already byte-identical ("UP TO
+  DATE"), so it leaves no extra `.previous-*` backup. That relies on
+  reproducible builds: `tools/add_meta_inf.py` writes every zip with fixed
+  dates in name order, and `files.json`'s `built` is a content hash.
+  A deploy refuses if the page's user agent names another phone. Confirmed
+  user agents: `Mozilla/5.0 (Mobile; Nokia 2780; rv:84.0) …` and
+  `(Mobile; SH3320; …)` (Iris). The BLU's not seen yet (the deploy logs it).
 - **Never deploy a Nokia Gallery, Video, System or Launcher build to the BLU**
-  (`/gN`, `/vN`, `/sN`, `/pN`): its stock apps differ. Its stock packages are
+  (`/ngN`, `/nvN`, `/nsN`, `/npN`): its stock apps differ. Its stock packages are
   in `vendor/blu-b300v/`, the Nokia's in `vendor/stock/` (`pull_stock.sh`
   picks by model).
 - **Iris Flip** (model `SH3320`): all built and deployed 2026-12-20, starting
@@ -65,6 +77,19 @@ Settings and prediction rules: README.md.
   `/beN` deploy, `/bfN` rollback, log tags `edeploy`, `erecover`. Unlocks the
   APN editor and lists the MMS and A-GPS APNs. Deployed and working
   2026-12-20. Why: BLU-B300V.md, "MMS downloads fail until a reboot".
+- BLU Clock: `python3 tools/build_media_apps.py --device blu-b300v clock`,
+  `/baN` deploy, `/buN` rollback, log tags `adeploy`, `arecover`. Adds the 9
+  alarm tones the BLU has in `shared` but its Clock doesn't list (Arabesque …
+  Vitality), plus `media/sounds/nuclear.ogg`, shipped in the Clock package as
+  `/sounds/nuclear.ogg`. Deployed and confirmed 2026-12-21: the new tones
+  list and preview, and both an alarm and a timer rang with Nuclear with the
+  app closed. A broken Clock means alarms may not ring: after any change,
+  test with an alarm a few minutes ahead.
+- Nokia and Iris Clock: `python3 tools/build_media_apps.py [--device
+  iris-flip] clock`, `/naN` `/iaN` deploy, `/nuN` `/iuN` rollback, same log
+  tags. Both already list all 9 of their alarm tones (`ac_*`), so they only add
+  Nuclear (same edits). Both deployed 2026-12-21; Nokia tested by the owner
+  (alarm with Nuclear, sent sound off, Make silent), Iris testing pending.
 - BLU SIM lock (TracFone): BLU-B300V.md, "SIM lock". Never dial `#835625#`
   (relock menu) or send the modem lock commands.
 - Browser start page: the stock setting `browser.homepage.url`, read by the
@@ -90,10 +115,10 @@ Settings and prediction rules: README.md.
   `predict_core.js` with it; Node tests `require` the file.
 - A deploy needs, in order: `serve.py` running on the Mac, `adb reverse
   tcp:8088 tcp:8088` (`tools/reverse-all.sh`), the JScalated loader on the
-  System page, then `javascript:import('http://127.0.0.1:8088/dN')` with a
+  System page, then `javascript:import('http://127.0.0.1:8088/ndN')` with a
   number not used before.
 - **Unplugging the phone or rebooting it drops `adb reverse`.** If
-  `adb reverse --list` is empty, `/dN` silently does nothing and no
+  `adb reverse --list` is empty, `/ndN` silently does nothing and no
   `[kbdeploy]` line appears. Run `tools/reverse-all.sh` again first.
 - `DEPLOY OK` only means the zip is on disk. The new code runs **after a
   reboot**. Until then `keyboard.localhost` keeps serving the old files.
@@ -113,8 +138,8 @@ Settings and prediction rules: README.md.
   commit it). `make media` runs `tools/build_media_apps.py`. It applies
   exact-match edits (each anchor must match once) and prepends
   `media/perf_log.js` to `js/globals.js` (gallery) / `js/db.js` (video).
-- Endpoints (any number after the letter): `/gN` gallery deploy, `/hN` gallery
-  rollback, `/vN` video deploy, `/wN` video rollback. Log tags: `gdeploy`,
+- Endpoints (any number after the letter): `/ngN` gallery deploy, `/nhN` gallery
+  rollback, `/nvN` video deploy, `/nwN` video rollback. Log tags: `gdeploy`,
   `grecover`, `gperf`, `vdeploy`, `vrecover`, `vperf`. Reboot after each.
 - Gallery also handles the photo pick screen for Camera, wallpaper and MMS
   attach, so a broken Gallery breaks those too.
@@ -123,8 +148,8 @@ Settings and prediction rules: README.md.
   The cost on this phone is walking the SD card (2.7–6.4 s per walk for about
   1100 files). A `since` walk costs as much as a full walk, so the patch keeps
   one full walk per scan.
-- **System app** (`python3 tools/build_media_apps.py system`, `/sN` deploy,
-  `/tN` rollback). It contains the browser: Top Sites grow by rows of 3
+- **System app** (`python3 tools/build_media_apps.py system`, `/nsN` deploy,
+  `/ntN` rollback). It contains the browser: Top Sites grow by rows of 3
   (`js/browser_pin_sites_store.js` + the "Select a spot" picker in
   `dist/app.bundle.js`), and the KaiStore apps row is removed
   (`browser/js/browser_home.js`). It also fixes the outside screen wallpaper
@@ -135,7 +160,7 @@ Settings and prediction rules: README.md.
   "Clear"). It decides which home screen arrow opens quick settings
   (`media/homekey_system.js`, prepended to `js/homescreen_handler.js`; test:
   `tools/test_helpkey.mjs`). If a patched System app doesn't start,
-  `/tN` can't run (it needs the System page): the way back is a factory
+  `/ntN` can't run (it needs the System page): the way back is a factory
   reset. Test on a spare phone, and before deploying compare that phone's
   `/system/b2g/webapps/system/application.zip` SHA-256 with
   `vendor/stock/system/SHA256SUMS.txt` (a different firmware = rebuild from
@@ -146,12 +171,12 @@ Settings and prediction rules: README.md.
 
 ## Launcher (quick dial key, HELPKEY.md)
 
-- `make launcher` (= `tools/build_media_apps.py launcher`), `/pN` deploy,
-  `/qN` rollback, log tags `ldeploy`, `lrecover`, `helpkey`. It prepends
+- `make launcher` (= `tools/build_media_apps.py launcher`), `/npN` deploy,
+  `/nqN` rollback, log tags `ldeploy`, `lrecover`, `helpkey`. It prepends
   `media/helpkey.js` to `dist/app.bundle.js`. Test: `tools/test_helpkey.mjs`.
   DIALER.md's debounce goes into this same entry (one Launcher package).
 - The Launcher is the home screen: if it doesn't start, reaching the browser
-  for `/qN` is hard. Compare the phone's launcher zip SHA-256 with
+  for `/nqN` is hard. Compare the phone's launcher zip SHA-256 with
   `vendor/stock/launcher/SHA256SUMS.txt` first.
 - **`dump()` from the System app and the Launcher doesn't reach logcat.** Use
   `console.log` (shows as `I/Gecko ... console.log:`). Exception: the System

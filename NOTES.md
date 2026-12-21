@@ -56,7 +56,7 @@ The reliable sequence is:
 jscalated.netlify.app → Load JScalated
 javascript:document.createElement('script')
 javascript:document.write(name)
-javascript:import('http://127.0.0.1:8088/d')
+javascript:import('http://127.0.0.1:8088/nd')
 ```
 
 ## Why the deploy is self-contained
@@ -128,7 +128,7 @@ Note: a 1 s same-key cooldown makes multi-tap impossible (`666` for `o` needs
 - `vroot/keyboard.previous-<ts>` — previous patched directory (later deploys).
 - `vroot/keyboard` — either our directory or the restored symlink.
 
-`deploy/fs_recover.js` (served as `/r`) renames the current one aside and puts
+`deploy/fs_recover.js` (served as `/nr`) renames the current one aside and puts
 the saved symlink back. Reboot after it.
 
 ## Loading rules over the network

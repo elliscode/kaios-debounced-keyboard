@@ -62,13 +62,18 @@ PY
 # files" button (it re-downloads each one with cache: "reload"; see NOTES.md).
 write_file_list() {
   python3 -I - "$1" <<'LIST'
-import json, os, sys, time
+import hashlib, json, os, sys
 root = sys.argv[1]
 files = sorted(
     os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/")
     for d, _, fs in os.walk(root) for f in fs
 )
-json.dump({"built": time.strftime("%Y-%m-%d %H:%M:%S"), "files": files + ["files.json"]},
+# "built": a hash of the contents, not a time, so the same sources give the
+# same zip (deploys skip a build the phone already has).
+h = hashlib.sha256()
+for f in files:
+    h.update(f.encode() + b"\0" + open(os.path.join(root, f), "rb").read() + b"\0")
+json.dump({"built": h.hexdigest()[:12], "files": files + ["files.json"]},
           open(os.path.join(root, "files.json"), "w"), separators=(",", ":"))
 print(f"files.json: {len(files) + 1} files")
 LIST

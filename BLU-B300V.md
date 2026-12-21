@@ -7,8 +7,8 @@ Setup and deploy steps: SETUP.md. Deploy commands per app: CLAUDE.md, "Devices".
 
 - KaiOS 3.1, Gecko 84, Qualcomm (`msm8937` platform), sold by TracFone.
   Firmware seen: `BB300VK3104050413FSC`.
-- Repo name: `blu-b300v`. Endpoints are the Nokia's with a `b` in front
-  (`/bdN`, `/bsN`, ...). Stock packages: `vendor/blu-b300v/`.
+- Repo name: `blu-b300v`. Endpoints start with `b` (`/bdN`, `/bsN`, ...;
+  everything at once: `/bN`). Stock packages: `vendor/blu-b300v/`.
 - Never deploy a Nokia Gallery, Video, System or Launcher build to it.
 - `/system` may not be what runs: Video had been replaced by an update.
 
@@ -24,6 +24,7 @@ Setup and deploy steps: SETUP.md. Deploy commands per app: CLAUDE.md, "Devices".
 | Video | An update added ads and an online page | Video: factory version without ads |
 | Browser start page | Ships as `https://www.google.com/` | Set on the keyboard config page |
 | Side key | Reported as `Camera`, tied to SOS | Launcher: HELPKEY.md, "BLU B300V" |
+| Alarm tones | Clock lists 2 of the 11 alarm tones | Clock: all 11, plus our own `nuclear.ogg` |
 | SIM lock | TracFone remote unlock | Not touched |
 
 ## SIM lock (TracFone)
