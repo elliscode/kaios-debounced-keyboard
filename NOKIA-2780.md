@@ -23,6 +23,10 @@ Setup and deploy steps: SETUP.md. The other phones: BLU-B300V.md, IRIS-FLIP.md.
   unlocked, and never had a carrier lock (from the repo owner). That fits the
   stock apps in `vendor/stock/`, which have none of the BLU's TracFone lock code.
 - **Security:** CVE.md was checked on this phone only.
+- **Clock:** the stock list already has all 9 of its alarm tones; our build
+  adds Nuclear (`/naN`).
+- **Notification tone:** the default is `Message_1.opus`; Settings' "None"
+  comes back as that after a reboot (config page, Make silent, fixes it).
 
 ## BLU problems it doesn't have
 

@@ -318,8 +318,9 @@ ignores values it doesn't know, so typing in that field is unchanged.
 
 ## Other apps
 
-The repo also patches four stock apps. Each one is optional and installs on
-its own, with its own deploy endpoint:
+The repo also patches five stock apps. Each one is optional and installs on
+its own, with its own deploy endpoint (Nokia addresses shown; the BLU and the
+Iris start with `b` or `i` instead):
 
 - **Gallery** (`/ngN`): opens and lists photos faster.
 - **Video** (`/nvN`): opens faster, and the list no longer stops at 10 videos.
@@ -333,6 +334,9 @@ its own, with its own deploy endpoint:
   web page, flashlight, nothing), and so do the arrow keys on the home screen.
   Set on `config.html` under **Quick dial key** and **Home screen keys**.
   **Side menu** there picks the five apps in the home screen's side menu.
+- **Clock** (`/naN`): the alarm and timer tone lists get our own Nuclear
+  (`media/sounds/`), and on the BLU also the 9 alarm tones its stock list
+  leaves out.
 - **Messages** (no patch): `config.html` → **Message sent sound** turns off
   the whistle after each sent text. It sets `message.sent-sound.enabled`,
   which the stock Messages app still reads; KaiOS only removed the switch

@@ -1,6 +1,7 @@
-# Other patched apps (Gallery, Video, System, Launcher)
+# Other patched apps (Gallery, Video, System, Launcher, Clock)
 
-Besides the keyboard, this repo can patch four stock apps. Each one is
+Besides the keyboard, this repo can patch five stock apps on every phone (the
+BLU also gets Contacts and Settings: BLU-B300V.md). Each one is
 optional and installs separately, with its own deploy and rollback endpoint.
 They use the same method as the keyboard: the patched package is swapped in
 without root and without touching `/system`.
@@ -11,9 +12,13 @@ without root and without touching `/system`.
 | Video | Opens faster, and fixes the list stopping at 10 videos | `/nvN` | `/nwN` | `vdeploy`, `vrecover`, `vperf` |
 | System | Browser: Top Sites grow by rows of 3, no KaiStore apps row. Outside screen shows the wallpaper. Volume keys do nothing with the lid closed. Quick settings can move to another home screen arrow | `/nsN` | `/ntN` | `sdeploy`, `srecover` |
 | Launcher (home screen) | The quick dial key runs an action you pick for 1, 2, 3 presses and a long press, and so do the home screen arrows | `/npN` | `/nqN` | `ldeploy`, `lrecover`, `helpkey` |
+| Clock | Alarm and timer tone lists get our own Nuclear (BLU: also its 9 alarm tones the stock list leaves out) | `/naN` | `/nuN` | `adeploy`, `arecover` |
 
 `N` is any number you haven't used before (`/ng1`, `/ng2`, …), as with the
-keyboard's `/ndN`.
+keyboard's `/ndN`. The addresses above are the Nokia's; on the BLU and the Iris
+the first letter is `b` or `i` instead (`/bgN`, `/igN`). `/nN`, `/bN` and `/iN`
+deploy every app built for that phone at once, skipping any it already has
+(SETUP.md, "Everything at once").
 
 ## Gallery and Video
 
@@ -104,6 +109,27 @@ rollback (`/nqN`). Compare the phone's
 `/system/b2g/webapps/launcher/application.zip` SHA-256 with
 `vendor/stock/launcher/SHA256SUMS.txt` before deploying.
 
+## Clock (alarm tones)
+
+The stock Clock offers a fixed list of tones from
+`http://shared.localhost/resources/media/alarms/`, in four places (alarm edit
+and Clock settings, each as a panel file and inlined in `main.js`). It also
+resets any saved tone it doesn't know to the default. The patch adds entries to
+all four lists, to that table of known tones and to the language files, and
+lets the player take a tone from inside the Clock package (a value starting
+with `/`).
+
+- **Nokia and Iris:** the stock list already has all 9 of their alarm tones
+  (`ac_africa` … `ac_woody`), so the patch only adds Nuclear.
+- **BLU:** the stock list has 2 of the 11 alarm tones on the phone; the patch
+  adds the other 9 (Arabesque … Vitality) and Nuclear.
+
+Our own tones live in `media/sounds/` and are shipped inside the Clock package
+(`OUR_ALARM_TONES` and `OUR_ALARM_FILES` in `tools/build_media_apps.py`). To add
+one, put the file there, add it to both, rebuild and deploy. A broken Clock
+means alarms may not ring: after any change, test with an alarm a few minutes
+ahead, with the Clock closed.
+
 ## Building
 
 The stock packages are KaiOS's code, so they aren't in the repo. Pull them
@@ -116,7 +142,11 @@ tools/pull_stock.sh launcher                 # the Launcher
 make media                                   # Gallery and Video
 python3 tools/build_media_apps.py system     # System, only when named
 make launcher                                # Launcher, only when named
+tools/pull_stock.sh clock                    # the Clock
+python3 tools/build_media_apps.py clock      # Clock, only when named
 ```
+
+Other phones: add `--device blu-b300v` or `--device iris-flip`.
 
 Every edit is an exact text match that must match once, so a different stock
 build stops the build with an error instead of patching the wrong place.
@@ -127,10 +157,10 @@ Same steps as the keyboard (SETUP.md):
 
 1. `python3 tools/serve.py` on the Mac, and `tools/reverse-all.sh`.
 2. On the phone, load JScalated on the System page.
-3. `javascript:import('http://127.0.0.1:8088/ng1')` (or `/nv1`, `/ns1`, `/np1`, …).
+3. `javascript:import('http://127.0.0.1:8088/ng1')` (or `/nv1`, `/ns1`, `/np1`, `/na1`, …).
 4. Reboot. The new code runs only after a reboot.
 
-To roll back, do the same with the rollback endpoint (`/nh1`, `/nw1`, `/nt1`, `/nq1`),
+To roll back, do the same with the rollback endpoint (`/nh1`, `/nw1`, `/nt1`, `/nq1`, `/nu1`),
 then reboot.
 
 Check that a deploy landed with `adb logcat -d | grep gdeploy` (or `vdeploy`,

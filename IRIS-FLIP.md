@@ -35,6 +35,8 @@ and Hold OK (no action) were tried and work; not every other change below was.
 | Blocked web addresses | None | Not needed |
 | Contacts, Settings | Memory setting is there | No patch |
 | Keyboard | Input modes start at `abc`, then T9 | Kept |
+| Alarm tones | All 9 of its tones listed | Clock: adds Nuclear (`/iaN`) |
+| Notification tone "None" | Back to `notifier_shake.ogg` after a reboot | Config page: Make silent |
 
 ## Startup and shutdown screens
 

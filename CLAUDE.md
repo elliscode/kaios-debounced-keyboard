@@ -89,7 +89,9 @@ Settings and prediction rules: README.md.
   iris-flip] clock`, `/naN` `/iaN` deploy, `/nuN` `/iuN` rollback, same log
   tags. Both already list all 9 of their alarm tones (`ac_*`), so they only add
   Nuclear (same edits). Both deployed 2026-12-21; Nokia tested by the owner
-  (alarm with Nuclear, sent sound off, Make silent), Iris testing pending.
+  (alarm with Nuclear, sent sound off, Make silent). Iris: timer rang with
+  Nuclear and a screenshot notice used `silent.ogg` (logs); no SIM, so the
+  sent sound wasn't tried.
 - BLU SIM lock (TracFone): BLU-B300V.md, "SIM lock". Never dial `#835625#`
   (relock menu) or send the modem lock commands.
 - Browser start page: the stock setting `browser.homepage.url`, read by the
