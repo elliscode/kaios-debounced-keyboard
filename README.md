@@ -97,6 +97,12 @@ reboot. Default is a 125 ms same-key cooldown in every input mode, with the
 gap rules off, and a 500 ms Select cooldown; the page also has 100 ms, 1 s and
 defaults buttons.
 
+The config page shows one tab at a time: **Typing** (debounce, keyboard
+files), **Rules** (prediction rules), **Voice**, **Shortcuts**, **Keys** (quick
+dial, home screen keys, heart key, hold OK) and **Phone** (side menu, browser
+start page, message sent sound, notification tone). It reopens on the last tab
+used; `config.html#rules` (etc.) opens a given one.
+
 ## How the settings work
 
 A **bounce** is the key contact chattering and producing a ghost repeat of the
@@ -275,7 +281,8 @@ defaults there, not in the JS.
 There are three ways to change the rules the phone uses, all on `config.html` under **Prediction
 rules**:
 
-1. **Edit on the phone**: change the JSON, **Validate**, **Save**.
+1. **Edit on the phone**: open **Edit JSON** (closed by default), change the
+   JSON, **Validate**, **Save**.
 2. **Load from URL** via the dev server: run `python3 tools/serve.py` and
    `tools/reverse-all.sh` (`adb reverse tcp:8088 tcp:8088`), then press
    **Load** with `http://127.0.0.1:8088/profiles/predict.json`, and **Save**.
@@ -298,9 +305,8 @@ Network errors are retried up to 3 times.
 The last URL you pressed **Load** with is remembered (localStorage
 `keyboard.predict.url.v1`), so it only has to be typed once.
 
-Saved rules apply within about 1 s, with no reboot. The **Test a rule** box
-shows what a rule does to a sample list without typing. Run the unit tests with
-`node tools/test_predict.mjs`.
+Saved rules apply within about 1 s, with no reboot: to try one, type it in a
+text message. Run the unit tests with `node tools/test_predict.mjs`.
 
 ## Voice typing (Call key)
 

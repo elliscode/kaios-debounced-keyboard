@@ -123,6 +123,13 @@ Settings and prediction rules: README.md.
   (`make build DEVICE=blu-b300v` for one). The phone deploys
   `build/<device>/deploy_selfcontained.js`, which embeds its own copy of
   `build/<device>/application.zip`.
+- Every page loaded in the phone's browser is **240x276** (the address bar
+  takes the rest), `config.html` included: it logs `[config] viewport WxH`
+  when it opens and on every resize (BLU, 2026-12-22). An app gets 240x294.
+  Use 240x276 for screenshots of any browser page. The browser's zoom
+  changes the page size (same 240x276 screen pixels): ~33% 728x837
+  (dpr 0.3297), 50% 480x552, 67% 360x414, 100% 240x276, 150% 160x184,
+  200% 120x138. A refresh goes back to 100%.
 - The built-in prediction rules live only in `profiles/predict.json`. The
   build replaces the `/*@predict-defaults@*/ null` placeholder in the packaged
   `predict_core.js` with it; Node tests `require` the file.

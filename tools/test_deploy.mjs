@@ -2,7 +2,7 @@
 // against a simulated phone (the apps DeviceStorage, vroot), and the full
 // deploy and cleanup modules that tools/serve.py generates. Run: node tools/test_deploy.mjs
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import vm from "node:vm";
@@ -133,13 +133,23 @@ await test("a build for another phone refuses and changes nothing", async () => 
 
 await test("full deploy: that phone's apps only, keyboard first, System last", async () => {
   const py = "import sys; sys.path.insert(0, 'tools'); import serve; print(serve.full_deploy(sys.argv[1]))";
+  // Deploys built from the phone's stock apps (vendor/, gitignored) aren't in
+  // a fresh clone: an app is only required once its deploy file is built.
+  const aliases = JSON.parse(execFileSync("python3", ["-I", "-c",
+    "import sys, json; sys.path.insert(0, 'tools'); import serve; print(json.dumps(serve.ALIASES))"],
+    { cwd: ROOT, encoding: "utf8" }));
+  const built = (phoneLetter, app) => Object.entries(aliases).some(([key, target]) =>
+    key[1] === phoneLetter && target.endsWith("/deploy_" + app + ".js") && existsSync(join(ROOT, target)));
   for (const [phoneLetter, mustHave, mustNot] of [["b", ["clock", "contact", "settings"], []], ["n", ["clock"], ["contact", "settings"]], ["i", ["clock"], ["contact", "settings"]]]) {
     const code = execFileSync("python3", ["-I", "-c", py, phoneLetter], { cwd: ROOT, encoding: "utf8" });
     const steps = JSON.parse(code.match(/const STEPS = (.*);/)[1]);
     const apps = steps.map((s) => s[1]);
     assert.equal(apps[0], "keyboard", phoneLetter);
     if (apps.includes("system")) assert.equal(apps[apps.length - 1], "system", phoneLetter);
-    mustHave.forEach((a) => assert.ok(apps.includes(a), phoneLetter + " has " + a));
+    mustHave.forEach((a) => {
+      if (built(phoneLetter, a)) assert.ok(apps.includes(a), phoneLetter + " has " + a);
+      else console.log(`skip ${phoneLetter} ${a}: not built (needs vendor/)`);
+    });
     mustNot.forEach((a) => assert.ok(!apps.includes(a), phoneLetter + " has no " + a));
 
     // Run it with each module's result faked, one of them up to date.

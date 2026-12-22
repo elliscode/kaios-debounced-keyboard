@@ -150,3 +150,28 @@ failed route cancels the whole MMS, before the server is contacted.
   their own copy of the APN: change all three.
 - Don't use the setting `dm.apnSettings.protocol`: it overrides every type,
   calls (IMS) included.
+
+## Boot logos can't be changed
+
+Looked at 2026-12-22 (read-only); decided not worth it. Both screens shown at
+power-on are out of reach without root:
+
+- **BLU logo**: the bootloader draws it from the `splash` partition. Writing a
+  partition needs an unlocked bootloader or root; the bootloader is locked
+  (`ro.boot.verifiedbootstate` = `green`, build type `user`, adb runs as
+  `shell`).
+- **"KaiOS enable tomorrow"**: `/system/media/bootanimation.zip` (17 KB, two
+  240x320 PNGs, `desc.txt` `240 320 12`), played before the System app starts.
+  `/system` is read-only and checked at boot.
+- `libbootanimation.so` only looks in read-only places: `/system/media`,
+  `/product/media`, `/oem/media` (exists, empty) and
+  `/apex/com.android.bootanimation/etc`. No `/data` path, so the vroot deploy
+  route (which can write under `/data`) can't supply one. It also reads
+  `persist.sys.customanim.boot` and `persist.sys.customanim.shutdown`, unset on
+  this phone; their effect wasn't worked out, and the `shell` user most likely
+  can't set them anyway.
+- The only other way would be flashing `splash` with a Qualcomm low-level (EDL)
+  loader signed for this exact phone. Writing the wrong partition can brick
+  it: not for a logo.
+- What can show a custom logo: the wallpaper and the outside screen, once the
+  System app runs.

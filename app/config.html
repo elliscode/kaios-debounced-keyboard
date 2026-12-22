@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1">
   <title>Keyboard config</title>
+  <script defer src="js/config_tabs.js"></script>
   <script defer src="js/debounce_config.js"></script>
   <script defer src="js/predict_core.js"></script>
   <script defer src="js/predict_config.js"></script>
@@ -47,20 +48,31 @@
     button:focus, input:focus, textarea:focus, select:focus { outline: 3px solid #d98aa8; outline-offset: 1px; }
     .status { margin-top: 12px; font-size: 14px; color: #9f9; white-space: pre-wrap; }
     .status.error { color: #f88; }
-    #pr-test-out { margin-top: 8px; padding: 8px; background: #1b1b1b; border: 1px solid #333;
-      border-radius: 4px; font-size: 15px; white-space: pre-wrap; word-break: break-word; }
+    /* Tabs: one section of the page at a time (js/config_tabs.js). */
+    nav.tabs { display: flex; flex-wrap: wrap; gap: 3px; margin: -4px -6px 4px; }
+    nav.tabs button { flex: 1 1 30%; min-height: 26px; padding: 2px 1px; font-size: 13px;
+      border-radius: 4px;
+      background: #1b1b1b; color: #aaa; border-color: #444; }
+    nav.tabs button.active { background: #3a2430; color: #fff; border-color: #d98aa8; }
+    .tab.hidden { display: none; }
+    .tab > h2:first-child, .tab > div:first-child > h2:first-child {
+      border-top: 0; padding-top: 0; margin-top: 8px; }
+    details#pr-edit { margin-top: 14px; }
+    details#pr-edit summary { font-size: 15px; color: #ccc; padding: 6px 0; }
   </style>
 </head>
 <body>
-  <h1>Keyboard files</h1>
-  <p class="hint">After a deploy, the keyboard can keep running old files from the
-    phone's cache. This downloads every file again; then reboot.</p>
-  <div class="buttons">
-    <button id="cr-refresh" type="button">Refresh keyboard files</button>
-  </div>
-  <div id="cr-status" class="status"></div>
+  <nav class="tabs">
+    <button type="button" data-tab="typing">Typing</button>
+    <button type="button" data-tab="rules">Rules</button>
+    <button type="button" data-tab="voice">Voice</button>
+    <button type="button" data-tab="shortcuts">Shortcuts</button>
+    <button type="button" data-tab="keys">Keys</button>
+    <button type="button" data-tab="phone">Phone</button>
+  </nav>
 
-  <h1>Keyboard debounce</h1>
+  <section id="tab-typing" class="tab">
+  <h2>Keyboard debounce</h2>
   <p class="hint">Saved in the keyboard app's local storage. Applies within ~1 second and survives reboot.</p>
 
   <div class="row"><label for="enabled">Enabled</label>
@@ -97,6 +109,16 @@
   </div>
   <div id="status" class="status">Loading…</div>
 
+  <h2>Keyboard files</h2>
+  <p class="hint">After a deploy, the keyboard can keep running old files from the
+    phone's cache. This downloads every file again; then reboot.</p>
+  <div class="buttons">
+    <button id="cr-refresh" type="button">Refresh keyboard files</button>
+  </div>
+  <div id="cr-status" class="status"></div>
+  </section>
+
+  <section id="tab-voice" class="tab">
   <h2>Voice typing</h2>
   <p class="hint">Press Call in any text field to record up to 60 s; the text is typed
     where the cursor is. Call or Select stops, Back cancels. Needs a login (a code by
@@ -119,7 +141,9 @@
     <button id="vt-logout" type="button">Log out</button>
   </div>
   <div id="vt-status" class="status"></div>
+  </section>
 
+  <section id="tab-shortcuts" class="tab">
   <h2>Shortcuts</h2>
   <p class="hint">The 4th emoji page (star key, left soft key, right soft key x3).
     One shortcut per line, up to 12: key 1 inserts line 1, … 9, then *, 0, #.
@@ -133,7 +157,9 @@
     <button id="sc-defaults" type="button">Reset to defaults</button>
   </div>
   <div id="sc-status" class="status"></div>
+  </section>
 
+  <section id="tab-keys" class="tab">
   <div id="hk-section">
   <h2>Quick dial key</h2>
   <p class="hint">The key on the side of the phone. Needs the patched home screen
@@ -233,7 +259,9 @@
   </div>
   <div id="ok-status" class="status">Loading…</div>
   </div>
+  </section>
 
+  <section id="tab-phone" class="tab">
   <h2>Side menu</h2>
   <p class="hint">The five apps in the home screen's side menu, top to bottom. Always
     five, each one different. Applies after a reboot. <span id="sm-hint"></span></p>
@@ -293,7 +321,9 @@
     <button id="nt-reload" type="button">Reload</button>
   </div>
   <div id="nt-status" class="status">Loading…</div>
+  </section>
 
+  <section id="tab-rules" class="tab">
   <h2>Prediction rules</h2>
   <p class="hint">Predictive (T9) mode only. Reorders TouchPal's word list for a digit
     sequence, e.g. 4 → "I". Saved rules apply within ~1 second.</p>
@@ -302,35 +332,28 @@
     <input id="pr-enabled" type="checkbox"></div>
 
   <div class="stack">
-    <label for="pr-json">Rules JSON (digits → rule)</label>
-    <textarea id="pr-json" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-  </div>
-  <div class="buttons">
-    <button id="pr-validate" type="button">Validate</button>
-    <button id="pr-save" type="button">Save</button>
-    <button id="pr-defaults" type="button">Reset to defaults</button>
-  </div>
-
-  <h3>Load from URL</h3>
-  <div class="stack">
-    <label for="pr-url">URL (must send CORS headers)</label>
+    <label for="pr-url">Load from URL (must send CORS headers)</label>
     <input id="pr-url" type="text" autocapitalize="off" autocomplete="off" spellcheck="false"
       value="https://keyboard.elliscode.com/rules/predict.json">
   </div>
   <div class="buttons">
     <button id="pr-load" type="button">Load</button>
+    <button id="pr-save" type="button">Save</button>
+    <button id="pr-defaults" type="button">Reset to defaults</button>
   </div>
   <div id="pr-status" class="status"></div>
 
-  <h3>Test a rule</h3>
-  <div class="stack">
-    <label for="pr-test-digits">Digits</label>
-    <input id="pr-test-digits" type="tel" inputmode="numeric" pattern="[0-9]*" value="4663">
-    <label for="pr-test-prev">Previous words, e.g. had to (blank = none / start)</label>
-    <input id="pr-test-prev" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" value="headed">
-    <label for="pr-test-list">TouchPal list (comma-separated)</label>
-    <input id="pr-test-list" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" value="good, home, gone, hood">
-  </div>
-  <div id="pr-test-out">…</div>
+  <details id="pr-edit">
+    <summary>Edit JSON</summary>
+    <div class="stack">
+      <label for="pr-json">Rules JSON (digits → rule). Save saves what is here.</label>
+      <textarea id="pr-json" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    </div>
+    <div class="buttons">
+      <button id="pr-validate" type="button">Validate</button>
+    </div>
+  </details>
+
+  </section>
 </body>
 </html>
