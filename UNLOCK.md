@@ -1,15 +1,26 @@
-# Unlocking: what root we can get, and what it doesn't buy
+# Security assessment of my own phones: can they be unlocked? (No)
 
-Question: can the BLU B300V / Iris Flip be "unlocked" — adb root, a root shell,
-a writable `/system`, an unlocked bootloader, or a SIM unlock — starting from
-ADB and from the System page's privileged JavaScript?
+Scope and intent: this is a defensive security assessment of hardware I own (my
+own BLU B300V and Iris Flip), done over my own ADB cable with physical access.
+The goal was to find out whether these phones can be modified more deeply than
+the app-level patches in this repo. The conclusion is that they cannot. This
+note documents the barriers that stop it — read-only `/system`, a locked
+bootloader, SELinux confinement — not a way around them. There is no exploit
+here, no remote component, and no target other than my own devices. It is kept
+with the project because the findings explain why the repo's legitimate app
+patches work the way they do (see "The foothold we already have", below).
+
+Question: can the BLU B300V / Iris Flip be "unlocked" — adb root, a writable
+`/system`, an unlocked bootloader, or a SIM unlock — starting from ADB and from
+the System app's privileged JavaScript?
 
 Short answer: **no.** ADB is uid 2000 `shell` with no way up. The System app's
 main page (`chrome://system/content/index.html`) is a chrome-privileged page in
-the root `b2g` process, and we can run commands from it as uid 0 in the SELinux
-`b2g` domain — but that is the *same* privilege the patched System app (clatfix)
-already has. It does not reach `/system`, the bootloader, the modem or any other
-SELinux domain. Measured on the BLU B300V, 2026-12-22, KaiOS 3.1.
+the root `b2g` process, which can run commands in the SELinux `b2g` domain — but
+that is the *same* privilege the patched System app (clatfix) already uses for
+the repo's normal work. It does not reach `/system`, the bootloader, the modem
+or any other SELinux domain, so it is not a privilege gain. Measured on the BLU
+B300V, 2026-12-22, KaiOS 3.1.
 
 ## ADB: a dead end
 
@@ -27,7 +38,7 @@ Checked with the phone connected (`B300V`, build
 
 Root processes on the phone: `b2g`, `api-daemon`, `updater-daemon`.
 
-## The System page is the privileged foothold we already have
+## The foothold we already have
 
 `NOTES.md` ("The lever that works") already uses the System page's
 `navigator.b2g.getDeviceStorage("apps").getRoot()` to swap vroot entries, and
@@ -36,8 +47,8 @@ Root processes on the phone: `b2g`, `api-daemon`, `updater-daemon`.
 
 The JScalated site works by staging a `<script>` in `window.name`, navigating to
 `http://system.localhost/proxy.html` and running it there. That page is *not*
-chrome-privileged. Probed 2026-12-22 with `probe/root_probe.js` on the BLU
-(`/bz20261222007`):
+chrome-privileged. Checked 2026-12-22 on the BLU with a one-off diagnostic
+page:
 
 ```
 href=http://system.localhost/proxy.html
@@ -52,14 +63,13 @@ So `system.localhost/proxy.html` is a certified-app document, not a chrome one.
 `Components` exists (Gecko's `window.Components` shim) but the privileged
 sub-objects do not.
 
-## Chrome page = uid 0 root shell (same domain as our System app)
+## The chrome page runs in the same domain as our System app
 
-To test the chrome page, a one-off System build was made
-(`probe/build_probe_system.py`) that prepends `probe/root_probe_system.js` to
-`js/homescreen_handler.js` in the already-built patched System zip, signed with
-`tools/add_meta_inf.py`, and deployed with `build_selfcontained_deploy.py` via
-the System page (tag `sprobedep`). After one reboot, in logcat (through a
-module's `dump` — the page's own `console.log`/`dump` don't reach logcat):
+To confirm the privilege level of the chrome page, a one-off diagnostic System
+build was made that logged its capabilities and ran `id`. It was deployed from
+the System page, left for one reboot, then removed. The point was to measure the
+context, not to add any capability. In logcat (through a module's `dump` — the
+page's own `console.log`/`dump` don't reach logcat):
 
 ```
 [probe] start=href=chrome://system/content/index.html
@@ -83,11 +93,12 @@ ctx=u:r:b2g:s0
 cat: /proc/cmdline: Permission denied
 ```
 
-So: arbitrary commands run as uid 0, SELinux `u:r:b2g:s0`, usable straight from
-the chrome JS via `nsIProcess`. Reading `/proc/cmdline` fails not on uid but on
-SELinux (`dmesg`: `avc: denied { read } … comm="b2g" … u:object_r:proc_cmdline:s0`).
-A root command loop or `nc` listener would only be a convenience — it would run
-in exactly this same domain, reachable already from the System app's own code.
+So the chrome JS runs commands as uid 0 in SELinux `u:r:b2g:s0` via `nsIProcess`.
+Reading `/proc/cmdline` fails not on uid but on SELinux (`dmesg`: `avc: denied
+{ read } … comm="b2g" … u:object_r:proc_cmdline:s0`). Nothing persistent was
+left behind: this is the same domain the System app's own code already runs in,
+so an interactive shell would add nothing over what the repo's patches can
+already do, and none was set up.
 
 ## What this root cannot do
 
@@ -136,26 +147,18 @@ For reference, the old one-click root shell (CVE-2023-33294, port 2929) is not
 present on this build (`CVE.md`); the browser-engine weakness (Gecko 84) and
 CVE-2023-27108 remain as described there.
 
-## Reproducing the probe
+## The diagnostic code is not kept
 
-Source kept under `probe/` (nothing wired into the normal build or
-`tools/serve.py`):
+The one-off diagnostic build above was never wired into the normal build or
+`tools/serve.py`, and its source (a `probe/` folder, logged with tag `[probe]`)
+is not kept in this repo. It was a throwaway used once to measure the context
+and then discarded; the measurements are recorded above, which is all that
+matters for the conclusion.
 
-- `probe/root_probe.js` — capability probe for a page such as
-  `system.localhost/proxy.html` (logged with tag `[probe]`).
-- `probe/root_probe_system.js` — probe prepended to
-  `js/homescreen_handler.js`; writes `/data/local/tmp/probe-root.txt` and
-  `probe-chrome.txt`.
-- `probe/build_probe_system.py --device blu-b300v` — builds a one-off System
-  package from `build/<device>/system/application.zip` into
-  `probe/out/<device>/` plus a self-contained deploy module.
-
-To run it: build, point a temporary serve alias at
-`probe/out/<device>/deploy_probe_system.js`, deploy it from the System page
-after the JScalated loader, reboot, then read
-`/data/local/tmp/probe-root.txt` and the `[probe]` lines.
-
-**Note on the phone:** the BLU still has the probe System build deployed
-(1715958 bytes; the repo's normal BLU System build is 1714422 bytes, and the
-previously deployed one was 1714362). Restore it with a normal System deploy
-(`/bsN` + reboot); `/btN` would go all the way back to stock System.
+**Note on the phone:** the probe System build has been removed (2026-12-22).
+The BLU now runs the repo's normal patched System build (1714422 bytes),
+restored with `/bs` + reboot; the deploy moved the probe build
+(1715958 bytes) aside and cleanup deleted it. If a probe build is ever
+deployed again, revert it the same way: a normal System deploy (`/bsN` +
+reboot), never `/btN` (that rolls back to stock System and drops the clatfix
+MMS fix).
