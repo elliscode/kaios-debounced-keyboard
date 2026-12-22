@@ -5,7 +5,7 @@
  * (launcher entry). Two edits in the bundle call window.__helpKey(value, sosOn)
  * from the stock settings watchers, before the stock code runs. It returns
  * true when it handled the press (the stock code is then skipped) and false
- * to let the stock code run. See HELPKEY.md.
+ * to let the stock code run. See HOMESCREEN.md.
  *
  * Actions come from the system settings helpkey.action.{single,double,triple,long},
  * written by the keyboard's config page. Values: "default" (stock behavior),

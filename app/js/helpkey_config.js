@@ -12,7 +12,7 @@
  * homekey.action.ok is holding OK (phones with holdOk in device_info.js).
  * Arrows only: "sidemenu" (also OK), and "quicksettings" (run by the patched System app,
  * media/homekey_system.js).
- * See HELPKEY.md.
+ * See HOMESCREEN.md.
  *
  * Browser start page: writes browser.homepage.url, which the stock System app
  * reads when it starts (no patch). Empty = the browser's pinned sites page.

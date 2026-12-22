@@ -10,7 +10,7 @@ pull-stock:
 media:
 	python3 tools/build_media_apps.py $(if $(DEVICE),--device $(DEVICE))
 
-# Launcher (quick dial key actions): only when asked for. See HELPKEY.md.
+# Launcher (quick dial key actions): only when asked for. See HOMESCREEN.md.
 launcher:
 	python3 tools/build_media_apps.py $(if $(DEVICE),--device $(DEVICE)) launcher
 

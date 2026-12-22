@@ -68,7 +68,7 @@ Settings and prediction rules: README.md.
   `/bqN`) and `make system DEVICE=blu-b300v` (`/bsN`, rollback `/btN`), same
   log tags as the Nokia's. Deployed and starting normally (2026-12-19); the
   remapped side key, arrows and System changes not each tried yet.
-  The side key differs from the Nokia's: see HELPKEY.md, "BLU B300V".
+  The side key differs from the Nokia's: see HOMESCREEN.md, "BLU B300V".
 - The BLU System build also carries the MMS fix, `media/clatfix_system.js`
   (log tag `[clatfix]`). It patches Gecko in memory from the System app's
   main page, which has chrome privileges (BLU-B300V.md, "MMS downloads fail
@@ -189,7 +189,7 @@ Settings and prediction rules: README.md.
   missing name**: it returns a Directory and leaves an empty directory
   behind. Check existence with `getFilesAndDirectories()`, never with `get()`.
 
-## Launcher (quick dial key, HELPKEY.md)
+## Launcher (home screen, HOMESCREEN.md)
 
 - `make launcher` (= `tools/build_media_apps.py launcher`), `/npN` deploy,
   `/nqN` rollback, log tags `ldeploy`, `lrecover`, `helpkey`. It prepends

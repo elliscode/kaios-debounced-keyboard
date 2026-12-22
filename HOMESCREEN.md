@@ -1,4 +1,11 @@
-# Quick dial key remap
+# Home screen (Launcher) changes
+
+Everything the patched Launcher and the config page change on the home screen:
+the quick dial key (below), the home screen arrows, the side menu, folders
+(not built), and the BLU's and the Iris's own keys (last sections). Named
+HELPKEY.md until 2026-12-22.
+
+## Quick dial key
 
 Status (2026-12-06): built (`make launcher`, `media/helpkey.js`,
 `app/js/helpkey_config.js`, `tools/test_helpkey.mjs`). Tested on a spare
@@ -292,6 +299,49 @@ reboot. Config page only, no patch.
   layout is also made for about 5.
 - Pinned web pages would work (their address is their `manifestUrl`), but the
   config page doesn't offer them: `helpkey.apps` lists apps only.
+
+## Home screen folders (not built)
+
+Looked at 2026-12-22, code only (BLU Launcher; the Nokia's and the Iris's have
+the same code). Nothing tried on a phone yet. Looks doable from the config
+page with no patch, like the side menu.
+
+- The built-in folders (Utilities, Games, the BLU's carrier folder) are
+  hard-coded in `dist/app.bundle.js`, one list per model
+  (`defaultFolderAppByU…`). Each has a name, 56 and 112 px icons packaged in
+  the Launcher (`style/images/folder_utilities_56.png` …) and its apps by
+  manifest URL. The home screen has no way to create a folder or move an app
+  into one.
+- Extra folders come from the system setting `home.customization.rules`, a
+  list of rules (meant for carrier and KaiOS customization). The Launcher
+  reads it at start and observes it, so a change applies right away. Empty or
+  unset = no custom folders. The only rule type is `show-folder`, and the
+  required fields are `type`, `params`, `params.folder` and its `name`,
+  `enabled`, `manifest` and `items`:
+
+  ```
+  [{ "type": "show-folder",
+     "params": { "folder": {
+       "name": "Tools", "enabled": true,
+       "manifest": { "icons": { "56": "…", "112": "…" } },
+       "items": [ { "name": "Calculator",
+                    "manifestUrl": "http://calculator.localhost/manifest.webmanifest" } ] } } }]
+  ```
+
+  An invalid rule throws and the whole list is ignored (`console.error`).
+- To build: a Folders section on `config.html` writing the setting through
+  `helpkey_config.js`, like the side menu (pick a name, then apps from
+  `helpkey.apps`).
+- Unknown until tried:
+  - Icons: the built-in paths are relative to the Launcher
+    (`../../style/images/…`), so a custom folder can probably reuse those;
+    an icon of our own might work as a full URL or a `data:` URL.
+  - Whether the config page may write this setting (it writes the other
+    `home.customization.*` settings fine).
+  - Whether apps in a custom folder are also taken off the main grid, as the
+    built-in folders' apps are.
+  - Whether KaiOS or the carrier ever push their own rules into this setting,
+    which would replace ours.
 
 ## BLU B300V
 

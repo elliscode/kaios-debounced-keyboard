@@ -99,7 +99,7 @@ settings (`helpkey.action.*`) and apply on the next press, with no reboot.
   the patch, except for the list of installed apps to choose from.
 - Log lines: `adb logcat | grep helpkey`.
 
-How it works and how it was tested: HELPKEY.md. The dialer debounce
+How it works and how it was tested: HOMESCREEN.md. The dialer debounce
 (DIALER.md, not built yet) patches the same Launcher package, so it will go
 into this same build.
 

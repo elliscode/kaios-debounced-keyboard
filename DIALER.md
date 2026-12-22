@@ -72,7 +72,7 @@ that key, measured down to down. Different keys are never blocked, so a fast
 3. A `launcher` entry in `tools/build_media_apps.py`, built like `system`
    (no perf log, no MediaDB). Add a generic "prepend this file" step for
    step 1. Run it only when named: `python3 tools/build_media_apps.py launcher`.
-   HELPKEY.md (quick dial key remap) patches the same Launcher bundle, so
+   HOMESCREEN.md (quick dial key remap) patches the same Launcher bundle, so
    both changes go into this one entry.
 4. Endpoints in `tools/serve.py`: `/npN` deploy (`build/deploy_launcher.js`)
    and `/nqN` rollback (`build/recover_launcher.js`). Log tags `ldeploy` and

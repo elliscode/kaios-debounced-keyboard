@@ -23,7 +23,7 @@ Setup and deploy steps: SETUP.md. Deploy commands per app: CLAUDE.md, "Devices".
 | APN settings | Fields locked, MMS APN hidden | Settings: unlocked |
 | Video | An update added ads and an online page | Video: factory version without ads |
 | Browser start page | Ships as `https://www.google.com/` | Set on the keyboard config page |
-| Side key | Reported as `Camera`, tied to SOS | Launcher: HELPKEY.md, "BLU B300V" |
+| Side key | Reported as `Camera`, tied to SOS | Launcher: HOMESCREEN.md, "BLU B300V" |
 | Alarm tones | Clock lists 2 of the 11 alarm tones | Clock: all 11, plus our own `nuclear.ogg` |
 | Notification tone "None" | Back to `BLU_Message3.ogg` after a reboot | Config page: Make silent |
 | SIM lock | TracFone remote unlock | Not touched |

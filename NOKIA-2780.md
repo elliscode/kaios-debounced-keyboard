@@ -14,7 +14,7 @@ Setup and deploy steps: SETUP.md. The other phones: BLU-B300V.md, IRIS-FLIP.md.
 ## What is specific to it
 
 - **Side key** (quick dial): Gecko reports it as `Help`. Stock, three presses
-  show "Quick Dial Disabled" and the other patterns do nothing. HELPKEY.md.
+  show "Quick Dial Disabled" and the other patterns do nothing. HOMESCREEN.md.
 - **Outside screen wallpaper:** the stock System app doesn't show it; our System
   build fixes that. The BLU's stock code already does it.
 - **Contacts:** has the Memory setting for SIM contacts and Move/Copy contacts,

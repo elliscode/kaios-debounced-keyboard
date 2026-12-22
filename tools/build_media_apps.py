@@ -303,7 +303,7 @@ APPS = {
     },
     # The Launcher (home screen + dialer). CAREFUL: if it doesn't start, it is
     # hard to reach the browser to run the rollback (/nqN). Test on a spare
-    # phone. HELPKEY.md: quick dial key and arrow key actions. DIALER.md (dialer debounce,
+    # phone. HOMESCREEN.md: quick dial key and arrow key actions. DIALER.md (dialer debounce,
     # not built yet) patches the same bundle and goes into this entry too.
     "launcher": {
         "deploy_tag": "ldeploy",
