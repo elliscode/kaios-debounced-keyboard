@@ -23,6 +23,7 @@ serve:
 
 test:
 	node tools/test_predict.mjs
+	node tools/test_predict_rules.mjs
 	node tools/test_emoji.mjs
 	node tools/test_debounce_keys.mjs
 	node tools/test_helpkey.mjs

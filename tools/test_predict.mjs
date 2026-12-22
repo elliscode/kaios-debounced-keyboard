@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 const require = createRequire(import.meta.url);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const Core = require(join(ROOT, "app/js/predict_core.js"));
-const { reorder, validate, prevWordFromText, prevWordsFromText, compile, DEFAULTS } = Core;
+const { reorder, validate, prevWordFromText, prevWordsFromText, compile, DEFAULTS,
+  committedTextBefore, mergeLastCommit } = Core;
 // Fixed rule set for the reorder tests (the original built-in defaults), so
 // changing DEFAULTS doesn't change what these tests check.
 const R = {
@@ -239,6 +240,37 @@ test("validate rejects bad input with a message", () => {
   assert.equal(validate({ rules: { "733": { pee: ["had to"] } } }), null);
   assert.match(validate({ rules: { "733": { pee: ["a b c d"] } } }), /at most 3 words/);
   assert.match(validate({ rules: { "733": { pee: ["^ had"] } } }), /on its own/);
+});
+
+// The text before the cursor is updated asynchronously (race-condition fix).
+test("committedTextBefore strips the word being composed", () => {
+  assert.equal(committedTextBefore("Then tell th", "th"), "Then tell ");
+  assert.equal(committedTextBefore("Then tell Th", "th"), "Then tell ");
+  assert.equal(committedTextBefore("Then tell t", "th"), "Then tell ");   // part of it so far
+  assert.equal(committedTextBefore("Then ", "th"), "Then ");             // stale: none yet
+  assert.equal(committedTextBefore("Then tell to", "tie"), "Then tell ");  // an older composition (seen on the BLU)
+  assert.equal(committedTextBefore("abc", ""), "abc");
+  assert.equal(committedTextBefore("abc", null), "abc");
+  assert.deepEqual(prevWordsFromText(committedTextBefore("Then tell th", "th")), ["tell", "Then"]);
+});
+test("mergeLastCommit fills in a word the text doesn't have yet", () => {
+  assert.deepEqual(mergeLastCommit(["Then"], "tell", "Then "), ["tell", "Then"]);
+  const fresh = ["tell", "Then"];
+  assert.equal(mergeLastCommit(fresh, "tell", "Then tell "), fresh);
+  const capital = ["Tell"];
+  assert.equal(mergeLastCommit(capital, "tell", "Tell "), capital);      // case doesn't matter
+  const after = [];
+  assert.equal(mergeLastCommit(after, "tell", "Done. "), after);         // boundary: no merge
+  assert.equal(mergeLastCommit(after, "tell", "Done.\n"), after);
+  assert.deepEqual(mergeLastCommit(["c", "b", "a"], "d", "a b c "), ["d", "c", "b"]);   // capped at 3
+  assert.equal(mergeLastCommit(fresh, null, ""), fresh);
+});
+test("stale text + last commit -> the rule applies (Then tell them)", () => {
+  const R8436 = { "8436": { then: ["and"], them: ["tell"] } };
+  const staleWords = prevWordsFromText(committedTextBefore("Then ", ""));
+  assert.equal(reorder(["them", "then"], "8436", staleWords, R8436)[0], "then");   // the bug
+  const merged = mergeLastCommit(staleWords, "tell", "Then ");
+  assert.equal(reorder(["then", "them"], "8436", merged, R8436)[0], "them");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

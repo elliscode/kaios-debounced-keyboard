@@ -84,6 +84,37 @@
     return out;
   }
 
+  /**
+   * The committed text before the cursor, without the word being composed.
+   * The keyboard's text-before-cursor copy is updated asynchronously, so while
+   * composing it may hold the composition ("Then tell Th" for "th"), an older
+   * one from a previous key (in T9 that can be a different word: "Then tell to"
+   * seen on a phone), or none yet ("Then tell "). Committed text ends with a
+   * space or punctuation before a composition, so while composing any word at
+   * the very end is the composition and is removed. No composition (null /
+   * "") -> text unchanged.
+   */
+  function committedTextBefore(text, composing) {
+    if (typeof text !== "string") return "";
+    if (!composing) return text;
+    return text.replace(/[A-Za-zÀ-ɏ'0-9]+$/, "");
+  }
+
+  /**
+   * Backup for a stale text copy: `words` (from the text, most recent first)
+   * get `lastWord` (the word just committed) in front, unless they already
+   * start with it or the text ends at a sentence boundary (. ! ? or newline,
+   * then only spaces). Capped at 3. Returns `words` itself when unchanged.
+   */
+  function mergeLastCommit(words, lastWord, textTail) {
+    words = words || [];
+    if (!lastWord) return words;
+    var lw = String(lastWord).toLowerCase();
+    if (words.length && String(words[0]).toLowerCase() === lw) return words;
+    if (/[.!?\n][ \t\u00a0]*$/.test(textTail || "")) return words;
+    return [lw].concat(words).slice(0, 3);
+  }
+
   /** The single word before the cursor, or null ("^"). See prevWordsFromText. */
   function prevWordFromText(text) {
     return prevWordsFromText(text, 1)[0] || null;
@@ -297,6 +328,8 @@
     compile: compile,
     prevWordFromText: prevWordFromText,
     prevWordsFromText: prevWordsFromText,
+    committedTextBefore: committedTextBefore,
+    mergeLastCommit: mergeLastCommit,
     prevKey: prevKey,
     phraseKey: phraseKey,
   };

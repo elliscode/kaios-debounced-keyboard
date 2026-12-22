@@ -143,6 +143,6 @@ for d in "${DEVICES[@]}"; do build_one "$d"; done
 
 echo "Serve with: python3 tools/serve.py"
 echo "Deploy (after the JScalated loader):"
-echo "  Nokia 2780: javascript:import('$BASE_URL/d1')"
+echo "  Nokia 2780: javascript:import('$BASE_URL/nd1')"
 echo "  BLU B300V:  javascript:import('$BASE_URL/bd1')"
 echo "  Iris Flip:  javascript:import('$BASE_URL/id1')"
