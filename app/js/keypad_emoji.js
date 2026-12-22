@@ -105,14 +105,16 @@
   }
 
   // Shortcuts: a JSON array of strings in localStorage. Missing or invalid =
-  // the defaults (the JScalated loader lines and the dev-server import).
+  // the defaults (JScalated loaders, the dev-server import, the user agent).
   var Shortcuts = {
     KEY: "keyboard.shortcuts.v1",
     MAX: 12,
     DEFAULTS: [
+      "javascript:name",
+      "javascript:import('http://127.0.0.1:8088/')",
+      "javascript:console.log('[ua] ' + navigator.userAgent)",
       "javascript:document.createElement('script')",
       "javascript:document.write(name)",
-      "javascript:import('http://127.0.0.1:8088/')",
     ],
     // One shortcut per line; blank lines are dropped, text is kept as typed.
     parse: function (text) {

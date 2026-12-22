@@ -21,9 +21,18 @@ Settings and prediction rules: README.md.
   waits for each. Log tag `[alldeploy]`; its last line lists every app as
   `deployed`, `up to date` or `failed`. Every deploy (full or per app) skips an
   app whose zip and manifest on the phone are already byte-identical ("UP TO
-  DATE"), so it leaves no extra `.previous-*` backup. That relies on
+  DATE"). That relies on
   reproducible builds: `tools/add_meta_inf.py` writes every zip with fixed
   dates in name order, and `files.json`'s `built` is a content hash.
+- **Deploys leave no old copies.** After a deploy or an UP TO DATE check, each
+  deploy deletes its app's old builds (`<app>.previous-*` from deploys,
+  `<app>.ours-*` from rollbacks), keeping the original in `<app>.stock`
+  (`deploy/vroot_cleanup.js`, inlined into every deploy). `/nxN`, `/bxN`,
+  `/ixN` do the same for every app at once (log tag `[cleanup]`, no reboot
+  needed). Ours vs stock: our zips contain the name `META-INF/zigbert.rsa`,
+  stock zips have no META-INF. A stock entry (a link into `/system`) is never
+  deleted; a stock copy in a `.previous-*` becomes `<app>.stock` if there is
+  none; if no original is found, nothing of that app is deleted.
   A deploy refuses if the page's user agent names another phone. Confirmed
   2026-12-21: `Mozilla/5.0 (Mobile; Nokia 2780; rv:84.0) …`,
   `(Mobile; B300V; …)` and `(Mobile; SH3320; …)` (Iris). To see it without a

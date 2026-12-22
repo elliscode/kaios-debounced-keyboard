@@ -8,7 +8,9 @@ via DeviceStorage and swaps vroot/keyboard, reporting with console.log (which
 reaches logcat).
 
 If the phone already has exactly this zip and manifest, it changes nothing
-("UP TO DATE"), so redeploying leaves no extra <app>.previous-* backup. It
+("UP TO DATE"). Either way it then deletes this app's old builds left as
+<app>.previous-* / <app>.ours-*, keeping the original (deploy/vroot_cleanup.js,
+inlined here). It
 refuses to run if the page's user agent names a different phone. The module
 exports `result`, a promise of "deployed", "up to date" or "failed", which
 tools/serve.py's full deploys (/nN, /bN, /iN) wait for.
@@ -41,6 +43,7 @@ BUILD = os.path.join(ROOT, "build", args.device)
 ZIP = args.zip or os.path.join(BUILD, "application.zip")
 OUT = args.out or os.path.join(BUILD, "deploy_selfcontained.js")
 MAN = args.manifest
+CLEANUP = open(os.path.join(ROOT, "deploy", "vroot_cleanup.js"), encoding="utf-8").read()
 
 zip_b64 = base64.b64encode(open(ZIP, "rb").read()).decode()
 man_b64 = base64.b64encode(open(MAN, "rb").read()).decode()
@@ -131,6 +134,16 @@ async function sameAsInstalled(vroot, zipBytes, manBytes) {
   return sameBytes(await readBytes(zip), zipBytes) && sameBytes(await readBytes(man), manBytes);
 }
 
+__CLEANUP__
+
+// Old builds of this app only; a failure here doesn't fail the deploy.
+async function cleanup(vroot) {
+  try {
+    const r = await cleanupBackups(vroot, APP, rep);
+    if (r.removed) rep("cleanup: removed " + r.removed + " old copies (" + r.freed + " bytes)");
+  } catch (e) { rep("cleanup failed (deploy itself is fine): " + e); }
+}
+
 function storageRoot() {
   if (!navigator.b2g) throw new Error("navigator.b2g missing");
   if (typeof navigator.b2g.getDeviceStorage === "function") {
@@ -169,6 +182,7 @@ async function main() {
   if (await sameAsInstalled(vroot, zipBytes, manBytes)) {
     rep("UP TO DATE — the phone already has this build, nothing changed" +
         " (reboot if you haven't since it was deployed)");
+    await cleanup(vroot);
     return "up to date";
   }
 
@@ -248,6 +262,7 @@ async function main() {
   const bytes = await readBytes(await kb.get("application.zip"));
   rep("vroot/" + APP + "/application.zip now " + bytes.length + " (expected " + zipBytes.length + ")");
   if (!swapped || bytes.length !== zipBytes.length) throw new Error("final size mismatch");
+  await cleanup(vroot);
   rep("DEPLOY OK — reboot the phone");
   return "deployed";
 }
@@ -259,7 +274,7 @@ export const result = main().catch((e) => {
 '''
 
 code = (template.replace("__APP__", args.app).replace("__TAG__", args.tag)
-        .replace("__DEVICE__", args.device)
+        .replace("__DEVICE__", args.device).replace("__CLEANUP__", CLEANUP)
         .replace("__ZIP__", zip_b64).replace("__MAN__", man_b64))
 open(OUT, "w").write(code)
 print(f"wrote {OUT} ({os.path.getsize(OUT)} bytes), zip {len(zip_b64)} b64 chars")

@@ -175,8 +175,19 @@ If you serve multiple phones on different ports, use `--port 8089` and the URL
 
 ## Rollback
 
-The stock keyboard symlink is preserved (first deploy: `keyboard.stock`; later:
-`keyboard.previous-<time>`). `/system` is never modified.
+The stock keyboard symlink is preserved as `keyboard.stock` (first deploy).
+Later deploys delete the build they replace, so no old copies pile up.
+`/system` is never modified.
+
+Phones deployed before this change may still have old copies
+(`<app>.previous-<time>`, `<app>.ours-<time>`). To delete them for every app,
+keeping each original:
+
+```
+javascript:import('http://127.0.0.1:8088/bx1')
+```
+
+(`/nx1` Nokia, `/ix1` Iris; log tag `[cleanup]`, no reboot needed).
 
 After JScalated's loader (step 3), run:
 

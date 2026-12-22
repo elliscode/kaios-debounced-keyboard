@@ -1,6 +1,6 @@
 // test_deploy.mjs: runs a deploy module from tools/build_selfcontained_deploy.py
 // against a simulated phone (the apps DeviceStorage, vroot), and the full
-// deploy that tools/serve.py generates. Run: node tools/test_deploy.mjs
+// deploy and cleanup modules that tools/serve.py generates. Run: node tools/test_deploy.mjs
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,10 +11,12 @@ import assert from "node:assert/strict";
 const ROOT = new URL("..", import.meta.url).pathname;
 const tmp = mkdtempSync(join(tmpdir(), "deploytest-"));
 
-// A tiny package: anything starting with "PK" passes the module's check.
+// A tiny package: anything starting with "PK" passes the module's check, and
+// our builds carry META-INF/zigbert.rsa (stock zips don't).
+const MARK = "META-INF/zigbert.rsa";
 function makeModule(device, zipText) {
   const zip = join(tmp, "app.zip"), man = join(tmp, "manifest.webmanifest"), out = join(tmp, "deploy.js");
-  writeFileSync(zip, "PK" + zipText);
+  writeFileSync(zip, "PK" + zipText + MARK);
   writeFileSync(man, '{"name":"Keyboard"}');
   execFileSync("python3", ["-I", join(ROOT, "tools/build_selfcontained_deploy.py"), "--device", device,
     "--zip", zip, "--manifest", man, "--out", out], { stdio: "ignore" });
@@ -51,11 +53,18 @@ class Dir {
   async remove(name) { this.kids.delete(name); }
   async removeDeep(name) { this.kids.delete(name); }
 }
-function phone(installedZip) {
-  const vroot = new Dir("vroot"), kb = new Dir("keyboard");
-  kb.kids.set("application.zip", new File("application.zip", new TextEncoder().encode(installedZip)));
-  kb.kids.set("manifest.webmanifest", new File("manifest.webmanifest", new TextEncoder().encode('{"name":"Keyboard"}')));
-  vroot.kids.set("keyboard", kb);
+function appDir(name, zipText) {
+  const d = new Dir(name);
+  d.kids.set("application.zip", new File("application.zip", new TextEncoder().encode(zipText)));
+  d.kids.set("manifest.webmanifest", new File("manifest.webmanifest", new TextEncoder().encode('{"name":"Keyboard"}')));
+  return d;
+}
+function phone(installedZip, extra = {}) {
+  const vroot = new Dir("vroot");
+  vroot.kids.set("keyboard", appDir("keyboard", installedZip));
+  for (const [name, zipText] of Object.entries(extra)) {
+    vroot.kids.set(name, zipText === null ? new Dir(name) : appDir(name, zipText));
+  }
   const root = new Dir("root"), local = new Dir("local"), webapps = new Dir("webapps");
   root.kids.set("local", local); local.kids.set("webapps", webapps); webapps.kids.set("vroot", vroot);
   return { vroot, root };
@@ -67,7 +76,7 @@ class FileReader {
 async function run(code, ph, ua) {
   const logs = [];
   const ctx = {
-    console: { log: (m) => logs.push(m) }, atob, Blob, Uint8Array, FileReader, setTimeout,
+    console: { log: (m) => logs.push(m) }, atob, Blob, Uint8Array, FileReader, setTimeout, TextEncoder,
     location: { href: "http://system.localhost/proxy.html" },
     navigator: { userAgent: ua, b2g: { getDeviceStorage: () => ({ getRoot: async () => ph.root }) } },
   };
@@ -75,7 +84,8 @@ async function run(code, ph, ua) {
   return { result: await ctx.__result, logs };
 }
 const names = (ph) => [...ph.vroot.kids.keys()].sort();
-const zipOf = async (ph) => new TextDecoder().decode((await ph.vroot.get("keyboard/application.zip")).bytes);
+const zipOf = async (ph, app = "keyboard") =>
+  new TextDecoder().decode((await ph.vroot.get(app + "/application.zip")).bytes).replace(MARK, "");
 
 let n = 0;
 async function test(name, fn) { try { await fn(); } catch (e) { console.error("FAIL: " + name); throw e; } n++; }
@@ -93,7 +103,7 @@ await test("a new build is deployed; the stock one is kept as keyboard.stock", a
   assert.ok(logs.some((l) => /DEPLOY OK/.test(l)));
 });
 
-await test("the same build again changes nothing and leaves no backup", async () => {
+await test("the same build again changes nothing; a new one leaves no backup", async () => {
   const ph = phone("PKstock");
   const code = makeModule("blu-b300v", "new");
   await run(code, ph, BLU_UA);
@@ -101,10 +111,13 @@ await test("the same build again changes nothing and leaves no backup", async ()
   assert.equal(result, "up to date");
   assert.deepEqual(names(ph), ["keyboard", "keyboard.stock"]);
   assert.ok(logs.some((l) => /UP TO DATE/.test(l)));
-  // A changed build is deployed again, with the previous one kept.
-  assert.equal((await run(makeModule("blu-b300v", "newer"), ph, BLU_UA)).result, "deployed");
+  // A changed build is deployed; the build it replaced is deleted.
+  const again = await run(makeModule("blu-b300v", "newer"), ph, BLU_UA);
+  assert.equal(again.result, "deployed");
   assert.equal(await zipOf(ph), "PKnewer");
-  assert.equal(names(ph).filter((x) => x.startsWith("keyboard.previous-")).length, 1);
+  assert.deepEqual(names(ph), ["keyboard", "keyboard.stock"]);
+  assert.ok(again.logs.some((l) => /removed keyboard\.previous-\d+/.test(l)));
+  assert.equal(await zipOf(ph, "keyboard.stock"), "PKstock");
 });
 
 await test("a build for another phone refuses and changes nothing", async () => {
@@ -142,6 +155,42 @@ await test("full deploy: that phone's apps only, keyboard first, System last", a
     assert.match(last, /DONE: keyboard up to date/);
     assert.match(last, steps.length > 1 ? /reboot the phone/ : /nothing changed/);
   }
+});
+
+await test("a deploy cleans up older copies too, never the stock one", async () => {
+  // Left by older deploys: no .stock, the original in the oldest .previous-.
+  const ph = phone("PKold" + MARK, { "keyboard.previous-100": "PKstock",
+    "keyboard.previous-200": "PKolder" + MARK, "keyboard.previous-300": null });
+  assert.equal((await run(makeModule("blu-b300v", "new"), ph, BLU_UA)).result, "deployed");
+  assert.deepEqual(names(ph), ["keyboard", "keyboard.stock"]);
+  assert.equal(await zipOf(ph, "keyboard.stock"), "PKstock");
+});
+
+const CLEANUP = execFileSync("python3", ["-I", "-c",
+  "import sys; sys.path.insert(0, 'tools'); import serve; print(serve.cleanup_module('b'))"],
+  { cwd: ROOT, encoding: "utf8" });
+
+await test("cleanup: every app, keeping each original", async () => {
+  const ph = phone("PKnew" + MARK, {
+    "keyboard.stock": "PKstock", "keyboard.previous-1": "PKa" + MARK, "keyboard.ours-2": "PKb" + MARK,
+    // After a rollback: the stock app is live again.
+    "gallery": "PKstockgallery", "gallery.ours-5": "PKg" + MARK,
+    // No original anywhere: nothing of it goes.
+    "video": "PKv2" + MARK, "video.previous-7": "PKv1" + MARK,
+    // A stock copy as the only original, beside a newer one of ours.
+    "clock": "PKc2" + MARK, "clock.previous-9": "PKc1" + MARK, "clock.previous-8": "PKstockclock",
+    // Not a backup name: left alone.
+    "keyboard.stage": "PKx",
+  });
+  const { result, logs } = await run(CLEANUP, ph, BLU_UA);
+  assert.equal(result.removed, 4);
+  assert.deepEqual(names(ph), ["clock", "clock.stock", "gallery", "keyboard", "keyboard.stage",
+    "keyboard.stock", "video", "video.previous-7"]);
+  assert.equal(await zipOf(ph, "clock.stock"), "PKstockclock");
+  assert.ok(logs.some((l) => /video: kept video\.previous-7 \(no original/.test(l)));
+  assert.match(logs[logs.length - 1], /DONE removed 4, freed \d+ bytes/);
+  // Running it again finds nothing more to do.
+  assert.equal((await run(CLEANUP, ph, BLU_UA)).result.removed, 0);
 });
 
 console.log(`test_deploy: ${n} tests passed`);

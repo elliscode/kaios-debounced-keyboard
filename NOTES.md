@@ -125,11 +125,13 @@ Note: a 1 s same-key cooldown makes multi-tap impossible (`666` for `o` needs
 ## Files the deploy leaves behind (rollback surface)
 
 - `vroot/keyboard.stock` — the original symlink into `/system` (first deploy).
-- `vroot/keyboard.previous-<ts>` — previous patched directory (later deploys).
 - `vroot/keyboard` — either our directory or the restored symlink.
 
-`deploy/fs_recover.js` (served as `/nr`) renames the current one aside and puts
-the saved symlink back. Reboot after it.
+Later deploys rename the build they replace to `vroot/keyboard.previous-<ts>`
+and then delete it (`deploy/vroot_cleanup.js`), so only the stock link and the
+current build stay. `deploy/fs_recover.js` (served as `/nr`) renames the
+current one to `keyboard.ours-<ts>` and puts the saved symlink back; the next
+deploy, or `/nx`, deletes that copy. Reboot after a rollback.
 
 ## Loading rules over the network
 
