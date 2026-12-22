@@ -25,8 +25,10 @@ Settings and prediction rules: README.md.
   reproducible builds: `tools/add_meta_inf.py` writes every zip with fixed
   dates in name order, and `files.json`'s `built` is a content hash.
   A deploy refuses if the page's user agent names another phone. Confirmed
-  user agents: `Mozilla/5.0 (Mobile; Nokia 2780; rv:84.0) …` and
-  `(Mobile; SH3320; …)` (Iris). The BLU's not seen yet (the deploy logs it).
+  2026-12-21: `Mozilla/5.0 (Mobile; Nokia 2780; rv:84.0) …`,
+  `(Mobile; B300V; …)` and `(Mobile; SH3320; …)` (Iris). To see it without a
+  deploy: `javascript:console.log("[ua] " + navigator.userAgent)` on the
+  System page, then `adb logcat -d | grep -F "[ua]"`.
 - **Never deploy a Nokia Gallery, Video, System or Launcher build to the BLU**
   (`/ngN`, `/nvN`, `/nsN`, `/npN`): its stock apps differ. Its stock packages are
   in `vendor/blu-b300v/`, the Nokia's in `vendor/stock/` (`pull_stock.sh`
