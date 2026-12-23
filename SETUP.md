@@ -21,8 +21,8 @@ This is the exact path that works. The two non-obvious rules:
 - Mac with Python 3 and `adb` (`zip` and `shasum` ship with macOS).
 - This repo:
   ```sh
-  git clone https://github.com/elliscode/kaios-debounced-keyboard.git
-  cd kaios-debounced-keyboard
+  git clone https://github.com/elliscode/kaios3-enhancements.git
+  cd kaios3-enhancements
   ```
   The ready-to-deploy build is committed under `build/`, so a first deploy
   needs no build step.

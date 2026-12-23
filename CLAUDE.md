@@ -1,7 +1,9 @@
 # Working on this repo
 
-KaiOS 3.1 (Gecko 84) keyboard replacement for the Nokia 2780, the BLU B300V and the Iris
-Flip. How it works: NOTES.md. Per phone: NOKIA-2780.md, BLU-B300V.md, IRIS-FLIP.md. Phone setup and deploy steps:
+kaios3-enhancements: patched builds of the stock keyboard and other built-in apps
+for KaiOS 3.1 (Gecko 84) on the Nokia 2780, the BLU B300V and the Iris Flip
+(formerly kaios-debounced-keyboard). How it works: NOTES.md. Other apps:
+OTHER_APPS.md. Per phone: NOKIA-2780.md, BLU-B300V.md, IRIS-FLIP.md. Phone setup and deploy steps:
 SETUP.md.
 Settings and prediction rules: README.md.
 

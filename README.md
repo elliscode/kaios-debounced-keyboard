@@ -1,15 +1,22 @@
-# KaiOS keyboard debounce (Nokia 2780, BLU B300V, Iris Flip)
+# KaiOS 3 Enhancements (Nokia 2780, BLU B300V, Iris Flip)
 
 > This repo is for KaiOS 3. If you have a KaiOS 4 device, please go to the
 > `kaios4-debounced-keyboard` repo.
 
-Replaces the stock keyboard's served code with a patched build that adds a
-configurable **same-key debounce/cooldown**, without root, without flashing, and
-without touching `/system`. The suggestion bar is pink so you can tell the
-patched build is live.
+Patched versions of the phone's built-in apps, installed without root, without
+flashing, and without touching `/system`. Each one is optional and can be
+rolled back to stock.
+
+- **Keyboard:** a configurable **same-key debounce/cooldown** (the original
+  purpose of this repo), word prediction rules, an emoji search page, saved
+  shortcuts and voice typing. The suggestion bar is pink so you can tell the
+  patched build is live.
+- **Other apps:** fixes and features for the System app (browser included),
+  home screen, Gallery, Video and Clock, plus Contacts and Settings on the BLU.
+  OTHER_APPS.md lists them.
 
 **Quick start:** SETUP.md · **How/why it works:** NOTES.md ·
-**Per phone:** NOKIA-2780.md, BLU-B300V.md, IRIS-FLIP.md
+**Other apps:** OTHER_APPS.md · **Per phone:** NOKIA-2780.md, BLU-B300V.md, IRIS-FLIP.md
 
 ## What this repo contains
 
