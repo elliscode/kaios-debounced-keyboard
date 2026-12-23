@@ -75,29 +75,54 @@ A fresh phone has no ADB. First enable it with JScalated, then reboot:
    ```
 3. In the panel press **Enable ADB**, then **fully power off/on**.
 
-Then on the Mac:
+Then on the Mac, build the other apps for that phone (once; the keyboard and
+the Clock are already built in `build/`). The other apps are built from the
+phone's own stock apps, which aren't in the repo (KaiOS's code), so the phone
+must be connected:
+
+```sh
+export ADB_VENDOR_KEYS=~/.config/kaios/adbkey   # JScalated shared key (SETUP.md)
+make pull-stock && tools/pull_stock.sh launcher clock
+
+# Nokia 2780
+python3 tools/build_media_apps.py gallery video launcher system clock
+# BLU B300V
+python3 tools/build_media_apps.py --device blu-b300v gallery video launcher system clock contact settings
+# Iris Flip
+python3 tools/build_media_apps.py --device iris-flip gallery video launcher system clock
+```
+
+Skipping this is fine: the deploy below then installs just the keyboard and
+the Clock. Then:
 
 ```sh
 python3 tools/serve.py
-# JScalated shared key, extracted once (see SETUP.md):
-ADB_VENDOR_KEYS=~/.config/kaios/adbkey tools/reverse-all.sh
+tools/reverse-all.sh
 ```
 
-And on the phone (loader must be redone after the reboot):
+And on the phone (the loader must be redone after the reboot):
 
 1. jscalated.netlify.app → **Load JScalated** → the two lines again.
-2. Then:
+2. Then, with the phone's letter (`n` Nokia, `b` BLU, `i` Iris) and a number
+   you haven't used before:
    ```
-   javascript:import('http://127.0.0.1:8088/nd')
+   javascript:import('http://127.0.0.1:8088/n1')
    ```
-3. Reboot. Pink bar = patched keyboard live.
+   This is the **full deploy**: every app built for that phone, one after
+   another (keyboard first, System last). It skips any app the phone already
+   has in exactly this build, so later you just run it again with a new
+   number (`/n2`, `/n3`, …) and only what changed goes over.
+3. Reboot. Pink suggestion bar = patched keyboard live.
 
-On a BLU B300V, use `/bd` instead of `/nd`; on an Iris Flip, `/id`. To
-deploy every app built for a phone at once: `/n`, `/b` or `/i` (SETUP.md).
+The System app is the one to be careful with: if a patched System app doesn't
+start, the way back is a factory reset. The first time, compare the phone's
+`/system/b2g/webapps/system/application.zip` SHA-256 with the
+`SHA256SUMS.txt` next to the stock copy (OTHER_APPS.md). Each app also has its
+own address, for installing or rolling back just that one (OTHER_APPS.md).
 
-Full details: SETUP.md. After editing anything under `app/` or `devices/`, run
-`make build` and redeploy with a fresh `/nd2`, `/nd3`, … (see
-SETUP.md → Changing the code).
+Full details: SETUP.md. After editing anything under `app/`, `devices/` or
+`media/`, rebuild (`make build`, or the app's build line above) and run the
+full deploy again with a new number (SETUP.md → Changing the code).
 
 Tune it at `http://keyboard.localhost/config.html` — no redeploy, survives
 reboot. Default is a 125 ms same-key cooldown in every input mode, with the
@@ -348,25 +373,29 @@ ignores values it doesn't know, so typing in that field is unchanged.
 
 ## Other apps
 
-The repo also patches five stock apps. Each one is optional and installs on
-its own, with its own deploy endpoint (Nokia addresses shown; the BLU and the
-Iris start with `b` or `i` instead):
+The repo also patches the phone's other stock apps. The full deploy installs
+every one that's built; each also has its own address for installing or
+rolling back just that app (OTHER_APPS.md):
 
-- **Gallery** (`/ngN`): opens and lists photos faster.
-- **Video** (`/nvN`): opens faster, and the list no longer stops at 10 videos.
-- **System** (`/nsN`): Top Sites grow by rows of 3, the KaiStore apps row is
+- **Gallery:** opens and lists photos faster.
+- **Video:** opens faster, and the list no longer stops at 10 videos.
+- **System:** Top Sites grow by rows of 3, the KaiStore apps row is
   removed, `#` no longer opens the browser's shortcut help (and its tips icon
   is gone), the outside screen shows the wallpaper, the volume keys do
   nothing while the lid is closed, and the soft keys are ignored for 500 ms
-  after Notices opens (a bounced left soft key cleared a notice). Test this
-  one on a spare phone first.
-- **Launcher / home screen** (`/npN`): the quick dial key on the side runs an
+  after Notices opens (a bounced left soft key cleared a notice). On the
+  BLU it also fixes MMS downloads that failed until a reboot, the loading
+  bar that stayed on pages opened from a tile, and lights the outside screen
+  as a flashlight. Test this one on a spare phone first.
+- **Launcher / home screen:** the quick dial key on the side runs an
   action you pick for 1, 2, 3 presses and a long press (open an app,
   web page, flashlight, nothing), and so do the arrow keys on the home screen.
   The BLU has no flashlight: there it lights the outside screen white.
   Set on `config.html` under **Quick dial key** and **Home screen keys**.
   **Side menu** there picks the five apps in the home screen's side menu.
-- **Clock** (`/naN`): the alarm and timer tone lists get our own Nuclear
+- **Contacts and Settings** (BLU only): SIM contacts and Move/Copy put back;
+  the APN editor unlocked, with the MMS and A-GPS APNs listed.
+- **Clock:** the alarm and timer tone lists get our own Nuclear
   (`media/sounds/`), and on the BLU also the 9 alarm tones its stock list
   leaves out.
 - **Messages** (no patch): `config.html` → **Message sent sound** turns off

@@ -1,12 +1,11 @@
 # Setup — one new phone at a time
 
-Written for the Nokia 2780. The BLU B300V uses the same steps with a `b` in
-front of the endpoint: `/bd` (or `/bd2`, `/bd3`, …) to deploy and `/br` to roll
-back. The BLU's Video app (no ads, no "online picks" page) is `/bv`, rollback
-`/bw`; its Gallery is `/bg`, rollback `/bh`. Don't deploy the Nokia's Gallery, Video, System or Launcher builds to it.
-
-The Iris Flip works the same way with an `i`: `/id`, rollback `/ir`, and so on.
-Its Gallery, Video, System and Launcher builds are its own too.
+Written for the Nokia 2780. The BLU B300V and the Iris Flip use the same
+steps with their own letter in front of every address: `n` Nokia, `b` BLU,
+`i` Iris. The normal install is the phone's **full deploy**, `/n1` (`/b1`,
+`/i1`), which installs every app built for that phone. Each phone's apps are
+built from its own stock apps: never mix one phone's builds with another's
+(the deploy refuses if the phone's model doesn't match).
 
 This is the exact path that works. The two non-obvious rules:
 
@@ -80,7 +79,7 @@ Verify from the phone side:
 
 ```sh
 ADB_VENDOR_KEYS=~/.config/kaios/adbkey adb -s <serial> shell \
-  'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8088/nd'
+  'curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8088/n1'
 ```
 
 It must print `200`.
@@ -104,36 +103,49 @@ It must print `200`.
 
 ## 4. Deploy
 
-Still on the System page:
+**Build first (once per phone).** The keyboard and the Clock are already built
+in `build/`. The other apps (Gallery, Video, Launcher, System, and on the BLU
+Contacts and Settings) are built from the phone's own stock apps, which
+aren't in the repo. With the phone connected:
 
-```
-javascript:import('http://127.0.0.1:8088/nd')
-```
-
-(`/bd` on the BLU, `/id` on the Iris.) Watch:
-
-- Mac server: `… /nd -> build/nokia-2780/deploy_selfcontained.js`
-  (`/bd -> build/blu-b300v/…` for the BLU, `/id -> build/iris-flip/…` for the Iris)
-- phone log: `adb -s <serial> logcat -s Gecko | grep kbdeploy` (or
-  `adb logcat | grep kbdeploy`) → `[kbdeploy] … DEPLOY OK`
-
-If nothing happens, the loader in step 3 was not active. Redo step 3.
-
-**Everything at once (a fresh phone):** build every app for that phone first
-(`make build` plus `tools/build_media_apps.py --device <device> <apps>`), then
-
-```
-javascript:import('http://127.0.0.1:8088/b1')
+```sh
+make pull-stock && tools/pull_stock.sh launcher clock
+python3 tools/build_media_apps.py gallery video launcher system clock    # Nokia
+python3 tools/build_media_apps.py --device blu-b300v gallery video launcher system clock contact settings
+python3 tools/build_media_apps.py --device iris-flip gallery video launcher system clock
 ```
 
-(`/n1` Nokia, `/b1` BLU, `/i1` Iris; a new number each time). It runs that
-phone's deploys one after another, keyboard first and System last, and skips
-any app the phone already has in exactly this build. Follow it with
-`adb logcat | grep alldeploy`: the last line, `[alldeploy] DONE: …`, lists each
-app as `deployed`, `up to date` or `failed`. Then reboot once. Each app's own
-deploy line (`kbdeploy`, `gdeploy`, `adeploy`, …) has the details. The System
-build is included: on a phone whose System app was never patched, check
-OTHER_APPS.md's System warnings first.
+Skip this and the deploy installs just the keyboard and the Clock: it leaves
+out any app that isn't built.
+
+**The System app:** a patched System app that doesn't start means a factory
+reset. Before the first deploy that includes it, compare the phone's
+`adb shell sha256sum /system/b2g/webapps/system/application.zip` with
+`vendor/<phone>/system/SHA256SUMS.txt` (`vendor/stock/` for the Nokia). A
+different hash means different firmware: rebuild from that phone.
+
+**Deploy.** Still on the System page, with a number you haven't used before:
+
+```
+javascript:import('http://127.0.0.1:8088/n1')
+```
+
+(`/b1` on the BLU, `/i1` on the Iris.) It runs that phone's deploys one after
+another, keyboard first and System last, and skips any app the phone already
+has in exactly this build. Watch:
+
+- Mac server: `/n1 -> full deploy for Nokia 2780`.
+- phone log: `adb logcat | grep alldeploy`. The last line,
+  `[alldeploy] DONE: …`, lists each app as `deployed`, `up to date` or
+  `failed`. Each app's own line (`kbdeploy`, `gdeploy`, `adeploy`, …) has the
+  details.
+
+If nothing happens, the loader in step 3 was not active, or `adb reverse` was
+dropped. Redo `reverse-all.sh` and step 3.
+
+**One app only:** every app also has its own address (`/nd` keyboard, `/ns`
+System, …; list in OTHER_APPS.md), for installing or rolling back just that
+one.
 
 ## 5. Reboot and verify
 
@@ -171,7 +183,7 @@ Each phone is independent; the Mac server/build is shared.
 4. Configure each phone on its own `config.html`; config is per phone.
 
 If you serve multiple phones on different ports, use `--port 8089` and the URL
-`http://127.0.0.1:8089/nd` (or `/bd`, `/id`) for that phone's tunnel.
+`http://127.0.0.1:8089/n1` (or `/b1`, `/i1`) for that phone's tunnel.
 
 ## Rollback
 
@@ -217,19 +229,21 @@ or load a file:
 
 ## Changing the code (rebuild and redeploy)
 
-Only needed if you edit files under `app/` or `devices/`.
+Only needed if you edit files under `app/`, `devices/` or `media/`.
 
 1. `make test` (optional, needs Node).
-2. `make build`. For each device this rebuilds
+2. `make build` for the keyboard. For each device this rebuilds
    `build/<device>/application.zip`, `deploy_selfcontained.js` and
-   `SHA256SUMS.txt`. For one device: `make build DEVICE=blu-b300v`.
+   `SHA256SUMS.txt`. For one device: `make build DEVICE=blu-b300v`. For the
+   other apps, their build line from step 4.
 3. Restart nothing: `serve.py` reads the file on every request.
-4. On the phone, do step 3 (JScalated loader), then deploy with a **number you
-   haven't used before**, so the phone can't reuse a cached copy:
+4. On the phone, do step 3 (JScalated loader), then run the full deploy with a
+   **number you haven't used before**, so the phone can't reuse a cached copy:
    ```
-   javascript:import('http://127.0.0.1:8088/nd2')
+   javascript:import('http://127.0.0.1:8088/n2')
    ```
-   (`/nd3`, `/nd4`, … next time). Check the log for `DEPLOY OK`.
+   (`/n3`, `/n4`, … next time). Only the apps that changed go over; check
+   the `[alldeploy] DONE` line.
 5. Reboot, then re-run `reverse-all.sh`.
 6. Open `http://keyboard.localhost/config.html` → **Refresh keyboard files**,
    then reboot once more. The keyboard otherwise can keep running the old
@@ -242,14 +256,14 @@ Settings and prediction rules saved on the phone survive a redeploy.
 - **No `adb devices` entry:** USB storage mode, data cable, or step 1/reboot not
   done. `unauthorized` means the JScalated key is not installed yet.
 - **Nothing after the import:** step 3 loader not active. Redo it on the same tab.
-- **Import seems cached:** use a numbered alias (`/nd2`, `/nd3`, …; rollback `/nr2`).
+- **Import seems cached:** use a new number (`/n2`, `/n3`, …; keyboard rollback `/nr2`).
 - **Port 8088 busy:** `pkill -f tools/serve.py` or use `--port 8089` and update
   the URL. If the Mac firewall prompts, allow Python.
 - **No pink bar after reboot:** deploy didn't land; check `[kbdeploy]` and repeat
   steps 3–5. If the keyboard is missing, run `/nr` and reboot.
 - **Bar is the old bright pink, or a change you made doesn't show:** the phone
-  got an older build. Check `make build` ran, then redeploy with a fresh
-  `/ndN` number and reboot.
+  got an older build. Check `make build` ran, then run the full deploy with a
+  fresh number (`/nN`) and reboot.
 - **Check what actually loaded:** after a reboot, open any text field and run
   `adb logcat -d | grep "debounce] boot"`. `index.html is current` is normal.
   `index.html is a stale cached copy` means the phone reused an old cached
@@ -258,12 +272,12 @@ Settings and prediction rules saved on the phone survive a redeploy.
   clears, so put new behavior in the JS files.
 - **Load from URL fails (network/CORS):** for `127.0.0.1:8088`, `serve.py`
   isn't running, or the tunnel was lost on reboot or unplug. Re-run
-  `reverse-all.sh`. For `https://keyboard.elliscode.com/…`, the phone doesn't
-  need to be plugged in. Check the error text names the URL you meant (the box
+  `reverse-all.sh`. For an `https://…` address (the default is the repo's
+  file on GitHub), the phone doesn't need to be plugged in. Check the error text names the URL you meant (the box
   remembers the last URL), and that the phone runs a build with the
   cache-busting Load (error starts "Load failed after 3 tries"). See
   NOTES.md → Loading rules over the network.
-- **`/ndN` does nothing and there's no `[kbdeploy]` line:** `adb reverse` was
+- **`/nN` does nothing and there's no `[alldeploy]` line:** `adb reverse` was
   dropped (unplugging the phone does this too). Check `adb reverse --list`,
   run `reverse-all.sh`, deploy with a new number.
 - **`[kbdeploy]` lines are missing from `adb logcat -d`:** the phone's log
