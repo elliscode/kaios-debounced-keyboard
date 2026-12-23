@@ -344,13 +344,15 @@ Iris start with `b` or `i` instead):
 - **Gallery** (`/ngN`): opens and lists photos faster.
 - **Video** (`/nvN`): opens faster, and the list no longer stops at 10 videos.
 - **System** (`/nsN`): Top Sites grow by rows of 3, the KaiStore apps row is
-  removed, the outside screen shows the wallpaper, the volume keys do
+  removed, `#` no longer opens the browser's shortcut help (and its tips icon
+  is gone), the outside screen shows the wallpaper, the volume keys do
   nothing while the lid is closed, and the soft keys are ignored for 500 ms
   after Notices opens (a bounced left soft key cleared a notice). Test this
   one on a spare phone first.
 - **Launcher / home screen** (`/npN`): the quick dial key on the side runs an
   action you pick for 1, 2, 3 presses and a long press (open an app,
   web page, flashlight, nothing), and so do the arrow keys on the home screen.
+  The BLU has no flashlight: there it lights the outside screen white.
   Set on `config.html` under **Quick dial key** and **Home screen keys**.
   **Side menu** there picks the five apps in the home screen's side menu.
 - **Clock** (`/naN`): the alarm and timer tone lists get our own Nuclear

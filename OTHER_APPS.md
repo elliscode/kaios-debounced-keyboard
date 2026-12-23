@@ -10,7 +10,7 @@ without root and without touching `/system`.
 | --- | --- | --- | --- | --- |
 | Gallery | Opens and lists photos faster | `/ngN` | `/nhN` | `gdeploy`, `grecover`, `gperf` |
 | Video | Opens faster, and fixes the list stopping at 10 videos | `/nvN` | `/nwN` | `vdeploy`, `vrecover`, `vperf` |
-| System | Browser: Top Sites grow by rows of 3, no KaiStore apps row. Outside screen shows the wallpaper. Volume keys do nothing with the lid closed. Quick settings can move to another home screen arrow | `/nsN` | `/ntN` | `sdeploy`, `srecover` |
+| System | Browser: Top Sites grow by rows of 3, no KaiStore apps row, no `#` help pages or shortcut tips. Outside screen shows the wallpaper. Volume keys do nothing with the lid closed. Quick settings can move to another home screen arrow | `/nsN` | `/ntN` | `sdeploy`, `srecover` |
 | Launcher (home screen) | The quick dial key runs an action you pick for 1, 2, 3 presses and a long press, and so do the home screen arrows | `/npN` | `/nqN` | `ldeploy`, `lrecover`, `helpkey` |
 | Clock | Alarm and timer tone lists get our own Nuclear (BLU: also its 9 alarm tones the stock list leaves out) | `/naN` | `/nuN` | `adeploy`, `arecover` |
 
@@ -49,6 +49,16 @@ The browser is part of the System app.
 - **Top Sites** grow by rows of 3 instead of a fixed 6 slots. When every slot
   is taken, the "Select a spot" picker offers a new row. Up/Down move a row.
 - **The KaiStore apps row** is removed from the browser home page.
+- **No `#` help pages.** `#` opened the "Shortcut Keys" pages, in browser
+  windows (`js/browser_window_navigator.js`) and pop-up windows
+  (`js/popup_window.js`). Now it does nothing there; in a browser window it
+  goes on to the page like any other key. The shortcuts themselves (1/3 zoom,
+  2 top, ...) still work.
+- **No shortcut tips icon.** Stock showed it in every new browser window, and
+  its "Hide shortcut tips" choice was a plain variable, forgotten at each
+  restart. `showTips()` in `js/browser_window_buttons.js` now always hides
+  it, and the options menu item is gone. All three phones (built 2026-12-22;
+  deployed and confirmed on all three the same day).
 
 It also patches two things outside the browser:
 

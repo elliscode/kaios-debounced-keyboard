@@ -88,6 +88,8 @@
     };
 
     var toggleFlashlight = function () {
+      // A phone without the LED can supply its own (media/helpkey_blu.js).
+      if (typeof window.__flashlight === "function") { window.__flashlight(); return; }
       if (!navigator.b2g || !navigator.b2g.getFlashlightManager) {
         log("error flashlight: no getFlashlightManager");
         return;

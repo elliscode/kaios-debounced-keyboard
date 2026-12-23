@@ -35,6 +35,7 @@
     .row input[type=tel] { width: 78px; font-size: 16px; padding: 6px 4px;
       background: #222; color: #fff; border: 1px solid #555; border-radius: 4px; }
     .row input[type=checkbox] { width: 26px; height: 26px; }
+    .row select { min-width: 0; max-width: 60%; }
     .stack label { display: block; font-size: 14px; margin: 8px 0 3px; }
     .stack input[type=text], .stack input[type=tel], textarea {
       box-sizing: border-box; width: 100%; font-size: 15px; padding: 8px 6px;
@@ -258,6 +259,24 @@
     <button id="ok-defaults" type="button">Default</button>
   </div>
   <div id="ok-status" class="status">Loading…</div>
+  </div>
+
+  <div id="xl-section">
+  <h2>Outside screen light</h2>
+  <p class="hint">The outside screen turns white as a light (no flashlight on this
+    phone): one side key press with the lid closed, or any key set to "Outside screen
+    light on/off" above. It turns on only with the lid closed. Needs the patched System
+    app (<code>/bsN</code>). Applies the next time it turns on. With Never, a press in a
+    pocket can leave it on until the battery runs down.</p>
+  <div class="stack">
+    <label for="xl-timeout">Turns off after</label>
+    <select id="xl-timeout"></select>
+  </div>
+  <div class="buttons">
+    <button id="xl-save" type="button">Save</button>
+    <button id="xl-reload" type="button">Reload</button>
+  </div>
+  <div id="xl-status" class="status">Loading…</div>
   </div>
   </section>
 

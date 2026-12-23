@@ -251,6 +251,29 @@ APPS = {
             ("dist/app.css",
              "#browser-pin-container .content .grid-wrapper{display:grid;grid-template-columns:repeat(3, 33.33%);margin:1rem 1rem 2.4rem}",
              "#browser-pin-container .content .grid-wrapper{display:grid;grid-template-columns:repeat(3, 33.33%);margin:1rem 1rem 2.4rem;max-height:15rem;overflow-y:auto}"),
+            # --- Browser: no "#" help pages, no shortcut tips icon ---
+            # "#" opened the "Shortcut Keys" help pages, in browser windows and
+            # in pop-up windows. Now it does nothing there (in a browser window
+            # it isn't marked handled, so it goes on like any other key). The
+            # shortcuts themselves (1/3 zoom, 2 top, ...) still work.
+            ("js/browser_window_navigator.js",
+             'case"hash":this.app&&this.app.isBrowser()&&((s=Service.query("getTopMostUI"))&&"AppWindowManager"===s.name&&(t=!0,Service.request("BrowserMenuManager:show","tips")));break;',
+             'case"hash":break;'),
+            ("js/popup_window.js",
+             'case"hash":var t=Service.query("getTopMostUI");t&&"AppWindowManager"===t.name&&Service.request("BrowserTips:show");break;',
+             'case"hash":break;'),
+            # The tips icon (pointing at those pages) never shows. Stock asked
+            # for it in every new window, and its "Hide shortcut tips" choice
+            # was a plain variable, forgotten at each restart.
+            ("js/browser_window_buttons.js",
+             's.prototype.showTips=function(e){(this.requestTipsShow=e)?',
+             's.prototype.showTips=function(e){(this.requestTipsShow=!1)?'),
+            # ...so its options menu item goes too. It was the last item; the
+            # volume item inserted at index 9 (phones without volume keys)
+            # still lands right after Quit.
+            ("js/browser_window_navigator.js",
+             ',{id:t?"showShortcutTips":"hideShortcutTips",callback:()=>{t=!t,this.app.browserWindowButtons.showTips(!t)}}]',
+             ']'),
             # --- Browser home: no KaiStore apps row ---
             ("browser/js/browser_home.js",
              "await this.loadRecommendedApps(this.isTop),",
@@ -328,6 +351,26 @@ APPS = {
         ],
     },
 }
+
+# The outside (lid) screen as a light: BLU only (no flashlight LED). The
+# script and what it needs from the outside page's root component are in
+# media/extlight_remote.js. Kept out of the Iris build (it reuses the BLU's
+# System lists).
+EXTLIGHT_PREPEND = ("remote/dist/app.bundle.js", "media/extlight_remote.js")
+EXTLIGHT_EDITS = [
+    ("remote/dist/app.bundle.js",
+     '{key:"componentDidMount",value:function(){this.setupMessageChannel(),',
+     '{key:"componentDidMount",value:function(){window.__extScreen=this,this.setupMessageChannel(),'),
+    ("remote/dist/app.bundle.js",
+     '{key:"setDimTimeout",value:function(){var e=this;',
+     '{key:"setDimTimeout",value:function(){var e=this;if(window.__extLightOn&&window.__extLightOn())return;'),
+    ("remote/dist/app.bundle.js",
+     'this.setState({lidOpen:!0}),this.turnOff()',
+     'this.setState({lidOpen:!0}),window.__extLightOn&&window.__extLightOn()||this.turnOff()'),
+    ("remote/dist/app.bundle.js",
+     '{key:"turnOff",value:function(){var e=this;',
+     '{key:"turnOff",value:function(){var e=this;window.__extLightStop&&window.__extLightStop();'),
+]
 
 # BLU B300V. Its Video app comes from KaiStore as well as from /system: an
 # automatic update (3.2.16) replaced the factory 3.2.8 and added an "Explore
@@ -560,6 +603,7 @@ BLU_APPS = {
         "prepend": APPS["system"]["prepend"] + [
             # MMS downloads that fail until a reboot (a Gecko bug).
             ("js/homescreen_handler.js", "media/clatfix_system.js"),
+            EXTLIGHT_PREPEND,
         ],
         "edits": without(
             APPS["system"]["edits"],
@@ -590,7 +634,7 @@ BLU_APPS = {
             ("dist/app.bundle.js",
              'onKeyDown(e){var t=!1,n=document.activeElement.dataset.notificationId;switch(e.key){',
              'onKeyDown(e){var t=!1,n=document.activeElement.dataset.notificationId;if(("SoftLeft"===e.key||"SoftRight"===e.key)&&Date.now()-(this.__nvOpenedAt||0)<500)return e.stopPropagation(),void e.preventDefault();switch(e.key){'),
-        ],
+        ] + EXTLIGHT_EDITS,
     },
     # Side key and home screen arrows. media/helpkey_blu.js says how the BLU's
     # side key differs. No flashlight action: this Launcher lacks the permission.
@@ -643,12 +687,13 @@ IRIS_APPS = {
              '"js/mediadb.js"'),
         ],
     },
-    # The BLU's System edits, minus its block list, which this phone doesn't have.
+    # The BLU's System edits, minus its block list, which this phone doesn't have,
+    # and minus the outside screen light (this phone has a flashlight LED).
     "system": {
         "deploy_tag": "sdeploy",
         "recover_tag": "srecover",
         # The last one ends up first in the file.
-        "prepend": BLU_APPS["system"]["prepend"] + [
+        "prepend": [p for p in BLU_APPS["system"]["prepend"] if p != EXTLIGHT_PREPEND] + [
             ("js/homescreen_handler.js", "media/homekey_up.js"),
             ("js/hardware_buttons.js", "media/favkey_system.js"),
         ],
@@ -659,7 +704,7 @@ IRIS_APPS = {
         # in /system, which can't be changed. 240x320.
         "replace": {"resources/branding/initlogo.png": os.path.join("devices", "iris-flip", "startup.png")},
         "edits": without(
-            BLU_APPS["system"]["edits"],
+            [e for e in BLU_APPS["system"]["edits"] if e not in EXTLIGHT_EDITS],
             "'https://ajax.googleapis.com/", "'https://cdn.jsdelivr.net/", "'https://unpkg.com'") + [
             # Heart key: the action picked on the config page. Calls keep the
             # stock behavior (nothing happens).

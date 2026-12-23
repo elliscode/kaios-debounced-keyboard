@@ -77,3 +77,17 @@ that date.
 
 - Vibration on every key: Settings, Accessibility, Keypad vibration.
 - Very large text: Settings, Accessibility, Large text.
+
+## Future enhancements
+
+- **Flashlight from the home screen arrows.** The phone has a flashlight LED,
+  and the heart key can already toggle it (`media/favkey_system.js`, System
+  app). The Launcher has no `flashlight` permission, so the config page
+  doesn't offer Flashlight for the arrows (`flashlight: false` in
+  `devices/iris-flip/keyboard/js/device_info.js`). It could work the way the
+  BLU's outside screen light does: the Launcher writes a new value to a
+  setting (as `window.__flashlight` in `media/helpkey_blu.js` writes
+  `extlight.toggle`), and the System app watches it and toggles the LED with
+  `navigator.b2g.getFlashlightManager()`. The difference: here the watcher
+  goes on the System app's main page, not its outside screen page. A broken
+  main page means a factory reset, so keep that change small. Not needed yet.

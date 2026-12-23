@@ -9,6 +9,7 @@
  *   - Stock watches for 3 presses only after the key was used on the home
  *     screen, and adds one more watcher per press. So we watch too, and
  *     __helpKeyTriple() runs the action once however many watchers call it.
+ * It also supplies window.__flashlight (no LED: the outside screen light).
  *
  * Nothing in this file may throw at load time: a Launcher that fails to start
  * is hard to roll back.
@@ -36,6 +37,18 @@
         return last.handled;
       } catch (e) {
         return false;
+      }
+    };
+
+    // No flashlight LED (and no permission for one): "flashlight" lights the
+    // outside screen instead. Any new value of extlight.toggle toggles it; the
+    // System app's outside page does the rest (media/extlight_remote.js).
+    window.__flashlight = function () {
+      try {
+        if (typeof SettingsObserver === "undefined") return;
+        SettingsObserver.setValue([{ name: "extlight.toggle", value: String(Date.now()) }]);
+      } catch (e) {
+        try { console.log("[helpkey] error extlight: " + (e && e.message || e)); } catch (e2) {}
       }
     };
 

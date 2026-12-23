@@ -79,6 +79,17 @@ Settings and prediction rules: README.md.
   loading bar stays on pages opened from a tile"), and takes jsDelivr, unpkg
   and Google's jQuery 3.6.0 off the BLU's request block list
   (`js/embedding.js`). Deployed and confirmed 2026-12-20.
+- The BLU System build also turns the outside screen into a light (no LED):
+  one side key press with the lid closed, or a new value of `extlight.toggle`
+  (`media/extlight_remote.js`, outside page only; BLU-B300V.md, "The outside
+  screen as a light"). Deployed and working 2026-12-22. It turns on only with
+  the lid closed (the screen can't be lit while the lid is open), stays on if
+  the lid opens. The config page's shortcuts offer it as "Outside screen light
+  on/off" (BLU Launcher writes `extlight.toggle`). Its off timer is the
+  setting `extlight.timeout` (seconds, 0 = never, default 180; config page,
+  Keys tab). Not in the Iris build.
+- The outside screen page's `dump()` reaches logcat (`GeckoDump`); its
+  `console.log` doesn't.
 - BLU Contacts: `python3 tools/build_media_apps.py --device blu-b300v contact`,
   `/bcN` deploy, `/bkN` rollback, log tags `cdeploy`, `crecover`. Puts back the
   Nokia's Memory setting (SIM contacts) and Move/Copy contacts. Deployed
@@ -171,8 +182,9 @@ Settings and prediction rules: README.md.
 - **System app** (`python3 tools/build_media_apps.py system`, `/nsN` deploy,
   `/ntN` rollback). It contains the browser: Top Sites grow by rows of 3
   (`js/browser_pin_sites_store.js` + the "Select a spot" picker in
-  `dist/app.bundle.js`), and the KaiStore apps row is removed
-  (`browser/js/browser_home.js`). It also fixes the outside screen wallpaper
+  `dist/app.bundle.js`), the KaiStore apps row is removed
+  (`browser/js/browser_home.js`), and `#` no longer opens the shortcut help
+  pages, whose tips icon and its menu item are gone too (OTHER_APPS.md). It also fixes the outside screen wallpaper
   (`remote/dist/app.bundle.js`, the page `index_remote.html`) and ignores
   volume keys while the lid is closed (`js/sound_manager.js`,
   `handleVolumeKey`), and ignores the soft keys for 500 ms after Notices

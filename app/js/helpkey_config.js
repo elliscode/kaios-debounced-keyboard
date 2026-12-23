@@ -86,7 +86,7 @@
       while (s.firstChild) s.removeChild(s.firstChild);
       addOption(s, "default", "Default (stock)");
       addOption(s, "none", "No action");
-      if (DEVICE.flashlight) addOption(s, "flashlight", "Flashlight on/off");
+      if (DEVICE.flashlight) addOption(s, "flashlight", DEVICE.flashlightLabel || "Flashlight on/off");
       extra.forEach(function (x) { addOption(s, x[0], x[1]); });
       apps.forEach(function (a) { addOption(s, "app:" + a.manifestUrl, "Open " + a.name); });
       var known = Array.prototype.some.call(s.options, function (o) { return o.value === value; });
@@ -371,6 +371,60 @@
     return { load: load, setStatus: setStatus };
   }
 
+  // ------------------------------------------------ outside screen light
+  // extlight.timeout: seconds until the light turns itself off, 0 = never.
+  // Unset = 180. Read by the System app's outside page (media/extlight_remote.js).
+  function makeExtLight() {
+    var SETTING = "extlight.timeout";
+    var DEFAULT = 180;
+    var CHOICES = [[60, "1 minute"], [180, "3 minutes (default)"], [300, "5 minutes"],
+      [600, "10 minutes"], [0, "Never"]];
+    var statusEl = document.getElementById("xl-status");
+    var sel = document.getElementById("xl-timeout");
+
+    function setStatus(text, isError) {
+      statusEl.textContent = text;
+      statusEl.className = "status" + (isError ? " error" : "");
+    }
+
+    function known(v) {
+      return CHOICES.some(function (c) { return c[0] === v; });
+    }
+
+    function load() {
+      if (!ready) return Promise.resolve();
+      setStatus("Reading settings…");
+      return get(SETTING).then(function (v) {
+        sel.value = String(known(v) ? v : DEFAULT);
+        setStatus("Loaded.");
+      }).catch(function (e) {
+        setStatus("Couldn't read settings: " + (e && (e.message || e)), true);
+      });
+    }
+
+    function save() {
+      if (!ready) { setStatus("The settings service isn't connected yet.", true); return; }
+      var value = parseInt(sel.value, 10);
+      if (!known(value)) value = DEFAULT;
+      setStatus("Saving…");
+      Promise.resolve(window.SettingsObserver.setValue([{ name: SETTING, value: value }])).then(function () {
+        return get(SETTING);
+      }).then(function (back) {
+        if (back === value) setStatus("Saved. Applies the next time the light turns on.");
+        else setStatus("Saved, but reading it back gave a different value.", true);
+      }).catch(function (e) {
+        setStatus("Save failed: " + (e && (e.message || e)), true);
+      });
+    }
+
+    CHOICES.forEach(function (c) { addOption(sel, String(c[0]), c[1]); });
+    sel.value = String(DEFAULT);
+    document.getElementById("xl-save").addEventListener("click", save);
+    document.getElementById("xl-reload").addEventListener("click", load);
+
+    return { load: load, setStatus: setStatus };
+  }
+
   // ------------------------------------------------ notification tone
   // Settings' "None" stores notification.ringtone = null, which the phone
   // replaces with the default tone at boot (the name stays "None"). A real
@@ -439,6 +493,7 @@
     if (!DEVICE.heartKey) document.getElementById("fk-section").style.display = "none";
     if (!DEVICE.holdOk) document.getElementById("ok-section").style.display = "none";
     if (DEVICE.sideKey === false) document.getElementById("hk-section").style.display = "none";
+    if (!DEVICE.extLight) document.getElementById("xl-section").style.display = "none";
     document.getElementById("hk-sos").textContent = DEVICE.sosHint;
     document.getElementById("sm-hint").textContent = DEVICE.sideHint;
     Object.keys(DEVICE.arrows).forEach(function (p) {
@@ -461,6 +516,7 @@
     if (DEVICE.heartKey) {
       sections.push(makeSection("fk", "favkey.action.", ["press"], [["flashlight", "Flashlight on/off"]]));
     }
+    if (DEVICE.extLight) sections.push(makeExtLight());
     if (DEVICE.holdOk) {
       sections.push(makeSection("ok", "homekey.action.", ["ok"], [["sidemenu", "Open side menu"]]));
     }

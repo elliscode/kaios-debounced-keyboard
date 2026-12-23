@@ -24,6 +24,7 @@ Setup and deploy steps: SETUP.md. Deploy commands per app: CLAUDE.md, "Devices".
 | Video | An update added ads and an online page | Video: factory version without ads |
 | Browser start page | Ships as `https://www.google.com/` | Set on the keyboard config page |
 | Side key | Reported as `Camera`, tied to SOS | Launcher: HOMESCREEN.md, "BLU B300V" |
+| Flashlight | None (no LED) | System + Launcher: the outside screen as a light |
 | Alarm tones | Clock lists 2 of the 11 alarm tones | Clock: all 11, plus our own `nuclear.ogg` |
 | Notification tone "None" | Back to `BLU_Message3.ogg` after a reboot | Config page: Make silent |
 | SIM lock | TracFone remote unlock | Not touched |
@@ -175,3 +176,70 @@ power-on are out of reach without root:
   it: not for a logo.
 - What can show a custom logo: the wallpaper and the outside screen, once the
   System app runs.
+
+## The outside screen as a light
+
+The BLU has no flashlight LED. The System build turns the outside (lid)
+screen solid white at full brightness instead: `media/extlight_remote.js`,
+prepended to `remote/dist/app.bundle.js` (the page `index_remote.html`), plus
+four small edits in that bundle (`EXTLIGHT_EDITS` in
+`tools/build_media_apps.py`). The System app's main page is not changed. Test:
+`tools/test_extlight.mjs`. Not in the Iris build.
+
+- The outside page runs that screen itself: `PowerManager.setExtScreenEnabled`
+  and `setExtScreenBrightness(100)` (stock maximum). Nothing on the main page
+  calls either. It has its own `SettingsObserver`, so it watches settings
+  directly.
+- **Switches (each toggles):** one side key press with the lid closed (the
+  System app writes `accessibilitymode.helpkey.pressed` = `onepressed_false`,
+  unused elsewhere on the BLU), and any new value of the setting
+  `extlight.toggle`. With SOS on (`accessibilitymode.enabled` and
+  `iceinformation.soscallon`), the side key press is left to SOS, which shows
+  its own dialog for one press.
+- **While on:** the stock 10 s dim and 10 s off timers are paused, and opening
+  the lid doesn't turn the outside screen off.
+- **Goes off on:** another toggle, an incoming, SOS or quick dial call, the
+  stock code turning the screen off, or its timeout: the setting
+  `extlight.timeout` in seconds, 0 = never, unset = 180. Set on the config
+  page (Keys tab, "Outside screen light": 1, 3, 5, 10 minutes or never; the
+  section shows only when `extLight: true` in `device_info.js`). Read each
+  time the light turns on.
+- Lid-closed side key presses wake the outside screen in stock
+  (`ScreenManager.wakeUpExtScreen`, sent as `screenchange` with
+  `wakeUpExtScreen: true`); the BLU has no `extscreen-toggle` (the Nokia's,
+  SELFIE.md). One lid-closed press can no longer just show the time.
+- **The lid:** it only turns **on** with the lid closed. Once on, it stays lit
+  when the lid opens, through repeated opening and closing, and a toggle with
+  the lid open turns it off. A toggle to "on" with the lid open is ignored
+  (logged `on ignored: lid open`); without that, the light came on later, when
+  the lid closed. All tried 2026-12-22, with the timer pause and the 3 minute
+  cutoff.
+- **Shortcuts:** the config page offers "Outside screen light on/off" wherever
+  the Nokia offers Flashlight (side key presses, home screen arrows). The BLU
+  Launcher runs it as `window.__flashlight` from `media/helpkey_blu.js`, which
+  writes `extlight.toggle` = the time in ms (a new value each time). Tried
+  2026-12-22 on the Up arrow. The side key's 2 presses, 3 presses and long
+  press reach the Launcher with the lid closed too, so they can turn it on;
+  the arrows (lid open) can only turn it off.
+- Logs `[extlight] on (lid closed)`, `[extlight] off (side key)` etc. with
+  `dump()`, which reaches logcat from this page (as `GeckoDump`);
+  `console.log` doesn't.
+
+### The outside screen can't be lit while the lid is open
+
+Tried 2026-12-22 with a test build that switched the outside screen on with
+the lid open, then tried brightness 50, brightness 100, and off then on
+again, 2 s apart. After each one, `PowerManager.getExtScreenEnabled()` and
+`getExtScreenBrightness()` reported what was asked (`enabled=true
+brightness=100`), and frames kept being drawn (`GonkDisplay: dhcui, memcpy`
+lines), but the screen stayed dark until the lid closed. So the block is in
+Gecko's display code or the driver, both in `/system` (libxul has an
+`IsFlipOpened()` check near its outside screen code). The backlight is
+`/sys/class/leds/sublcd_backlight_led/brightness` (property
+`screen.secondary.brightness`) and the panel is `fb1` on SPI
+(`ro.kaios.display.ext_fb_dev`); adb shell can read neither.
+
+For anything else on the outside screen with the lid open (selfie viewfinder,
+idle animations): a screen already lit when the lid opens stays lit. Whether
+its picture keeps updating after that, or freezes on the last frame, is not
+known yet: a white screen can't show it. Test that first.

@@ -320,7 +320,7 @@ else await test("heart key: stock, app, web page, none, locked, in a call", asyn
 const BLU = readFileSync(new URL("../media/helpkey_blu.js", import.meta.url), "utf8");
 const PRESSED = "accessibilitymode.helpkey.pressed", TRIPLE = "quickdialmode.camera.keypress";
 function loadBlu(stored, unread = []) {
-  const obs = {}, opened = [], clock = { now: 1000000 };
+  const obs = {}, opened = [], writes = [], clock = { now: 1000000 };
   const ctx = {
     window: { open: (u) => opened.push(u) }, navigator: {}, console: { log() {} },
     setInterval: () => 0, clearInterval() {}, setTimeout: () => 0, clearTimeout() {},
@@ -328,11 +328,11 @@ function loadBlu(stored, unread = []) {
     SettingsObserver: { observe(name, def, cb, only) {
       (obs[name] = obs[name] || []).push(cb);
       if (!only && !unread.includes(name)) cb(name in stored ? stored[name] : def, name);
-    } },
+    }, setValue(list) { writes.push(...list); return Promise.resolve(); } },
   };
   vm.createContext(ctx);
   vm.runInContext(SRC + BLU, ctx);
-  return { opened, obs, clock, window: ctx.window, set: (name, v) => obs[name].forEach((f) => f(v, name)) };
+  return { opened, obs, clock, writes, window: ctx.window, set: (name, v) => obs[name].forEach((f) => f(v, name)) };
 }
 const ACTIONS = { "helpkey.action.single": "app:http://one.localhost/m", "helpkey.action.double": "app:http://two.localhost/m",
   "helpkey.action.triple": "app:http://three.localhost/m", "helpkey.action.long": "app:http://long.localhost/m" };
@@ -376,6 +376,15 @@ await test("blu: triple on default, or without helpkey.js, leaves quick dial to 
   vm.createContext(ctx);
   vm.runInContext(BLU, ctx);   // no SettingsObserver, no __helpKey
   assert.equal(ctx.window.__helpKeyTriple(), false);
+});
+
+await test("blu: flashlight lights the outside screen (writes extlight.toggle, a new value each time)", () => {
+  const t = loadBlu({ "helpkey.action.single": "flashlight", "homekey.action.up": "flashlight" });
+  t.set(PRESSED, "onepressed_true");
+  t.clock.now += 1000;
+  assert.equal(t.window.__homeKey({ key: "ArrowUp", preventDefault() {} }, () => {}), true);
+  assert.deepEqual(t.writes.map((w) => w.name), ["extlight.toggle", "extlight.toggle"]);
+  assert.notEqual(t.writes[0].value, t.writes[1].value);
 });
 
 console.log(`test_helpkey: ${n} tests passed`);

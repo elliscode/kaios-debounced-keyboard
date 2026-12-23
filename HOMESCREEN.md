@@ -358,8 +358,11 @@ Built and deployed 2026-12-19 (`make launcher DEVICE=blu-b300v`). Uses
 - Stock adds one more 3-press watcher each time the key is pressed, so one
   triple press requested the quick dial dialog 9 times. Our build adds it once,
   and `__helpKeyTriple()` runs the action once per triple press.
-- No flashlight action: the BLU Launcher has no `flashlight` permission (the
-  System app does), so the config page doesn't offer it there.
+- No flashlight LED. "Flashlight" lights the outside screen instead (config
+  page label "Outside screen light on/off"): `media/helpkey_blu.js` supplies
+  `window.__flashlight`, which writes a new value to the setting
+  `extlight.toggle`, and the System build's outside page toggles the light
+  (BLU-B300V.md, "The outside screen as a light").
 - Home screen arrows, stock: Up opens `myportal.tracfone.com`, Right opens
   Contacts, Left opens the side menu, Down opens quick settings (System app).
 - What the config page shows per phone (stock labels, side menu list, the

@@ -112,13 +112,16 @@ await test("arrows and quick dial key: load, save, extra choices on arrows only"
   assert.equal(store["helpkey.action.single"], "flashlight");
 });
 
-await test("blu: its own stock side menu and labels, no flashlight choice", async () => {
+await test("blu: its own stock side menu and labels, flashlight = outside screen light", async () => {
   const store = { "helpkey.apps": APPS, "helpkey.action.single": "flashlight" };
   const p = await page(store, "blu");
   assert.deepEqual(p.slots(), [m("whatsapp"), m("facebook"), m("youtube"), "http://cached.localhost/maps/manifest.webmanifest", m("assistant")]);
   assert.match(p.els["ak-up-label"].textContent, /TracFone/);
-  for (const id of ["hk-single", "ak-up"]) assert.ok(!p.els[id].options.some((o) => o.value === "flashlight"));
-  assert.equal(p.els["hk-single"].value, "default");
+  for (const id of ["hk-single", "ak-up"]) {
+    const o = p.els[id].options.find((x) => x.value === "flashlight");
+    assert.ok(o && /Outside screen light/.test(o.textContent));
+  }
+  assert.equal(p.els["hk-single"].value, "flashlight");
   await p.click("sm-save");
   assert.equal(store[SIDE][0].name, "WhatsApp");
   assert.match((await page({})).els["ak-up-label"].textContent, /flashlight/);
@@ -190,6 +193,24 @@ await test("Iris: no quick dial section; the rest loads and saves", async () => 
   assert.match(p.status("fk"), /System app/);
   assert.equal((await page({}, "blu")).els["fk-section"].style.display, "none");
   assert.equal((await page({}, "blu")).els["ok-section"].style.display, "none");
+});
+
+await test("outside screen light: BLU only; saves the timeout in seconds, 0 = never", async () => {
+  for (const dev of ["nokia", "iris"]) assert.equal((await page({}, dev)).els["xl-section"].style.display, "none");
+  const store = {};
+  let p = await page(store, "blu");
+  assert.equal(p.els["xl-section"].style.display, undefined);
+  assert.equal(p.els["xl-timeout"].value, "180");
+  assert.deepEqual(p.els["xl-timeout"].options.map((o) => o.value), ["60", "180", "300", "600", "0"]);
+  p.els["xl-timeout"].value = "0";
+  await p.click("xl-save");
+  assert.strictEqual(store["extlight.timeout"], 0);
+  assert.match(p.status("xl"), /^Saved/);
+  p = await page(store, "blu");
+  assert.equal(p.els["xl-timeout"].value, "0");
+  store["extlight.timeout"] = 42;
+  p = await page(store, "blu");
+  assert.equal(p.els["xl-timeout"].value, "180");
 });
 
 console.log(`test_helpkey_config: ${n} tests passed`);
