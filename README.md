@@ -293,11 +293,15 @@ rules**:
 2. **Load from URL** via the dev server: run `python3 tools/serve.py` and
    `tools/reverse-all.sh` (`adb reverse tcp:8088 tcp:8088`), then press
    **Load** with `http://127.0.0.1:8088/profiles/predict.json`, and **Save**.
-3. **Load from URL** from the hosted copy (the normal source):
-   `https://keyboard.elliscode.com/rules/predict.json`, edited at
-   `https://keyboard.elliscode.com/admin.html`. Press **Load**, then **Save**.
-   Any other URL works if it sends `Access-Control-Allow-Origin`, e.g. a raw
-   GitHub file or a gist.
+3. **Load from URL** from the repo's own defaults on GitHub (the address the
+   box starts with): `https://raw.githubusercontent.com/elliscode/kaios3-enhancements/main/profiles/predict.json`. Press **Load**, then **Save**. GitHub sends
+   `Access-Control-Allow-Origin: *` and caches the file for up to 5 minutes
+   after a push.
+   Any other URL works if it sends `Access-Control-Allow-Origin`, e.g. a gist,
+   or the owner's hosted copy at
+   `https://keyboard.elliscode.com/rules/predict.json` (edited at
+   `https://keyboard.elliscode.com/admin.html`). The page remembers the last
+   address you loaded from.
 
 **Load** uses `XMLHttpRequest`, not `fetch()`, on purpose: on KaiOS 3.1
 (Gecko 84) `fetch()` GETs from an installed app to CloudFront fail with

@@ -135,8 +135,10 @@ deploy, or `/nx`, deletes that copy. Reboot after a rollback.
 
 ## Loading rules over the network
 
-Config page → **Load from URL** (`prFetch` in `app/js/config.js`) reads
-`https://keyboard.elliscode.com/rules/predict.json` (CloudFront + S3,
+Config page → **Load from URL** (`prFetch` in `app/js/config.js`). The box
+now starts with the repo's own `profiles/predict.json` on GitHub (raw file,
+`Access-Control-Allow-Origin: *`). These findings were made with the owner's
+hosted copy, `https://keyboard.elliscode.com/rules/predict.json` (CloudFront + S3,
 `/rules/*` CachingDisabled, SimpleCORS, file stored with
 `Cache-Control: no-cache`). Findings from getting this to work on the 2780
 (2026-11-25):

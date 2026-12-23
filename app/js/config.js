@@ -251,7 +251,7 @@
       var dev = /^https?:\/\/(127\.0\.0\.1|localhost)[:\/]/.test(url);
       setStatus(prStatus, "Load failed after " + attempt + " tries (network or CORS) for " + url + ": " + (e && e.message ? e.message : e) +
         (dev ? "\nThis is the Mac dev server: run tools/serve.py on the Mac and `adb reverse tcp:8088 tcp:8088` (phone plugged in)." : "") +
-        "\nThe normal source is https://keyboard.elliscode.com/rules/predict.json." +
+        "\nThe default is this repo's profiles/predict.json on GitHub: https://raw.githubusercontent.com/elliscode/kaios3-enhancements/main/profiles/predict.json." +
         "\nOther hosts must send Access-Control-Allow-Origin.", true);
     });
   }

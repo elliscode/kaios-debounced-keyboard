@@ -270,6 +270,12 @@ NOTES.md → "Loading rules over the network" for the evidence.
 
 ## Server side (`../kaios-debounced-keyboard-server`)
 
+- The config page's **Load from URL** box starts with the repo's own
+  `profiles/predict.json` on GitHub (raw.githubusercontent.com, sends
+  `Access-Control-Allow-Origin: *`), not the owner's site: the hosted rules
+  hold personal words. `profiles/predict.json` is the hosted rules minus
+  people's names and South Jersey / Philly places (2026-12-22); keep it that
+  way when copying rules over.
 - Rules live at `https://keyboard.elliscode.com/rules/predict.json` (edited at
   `https://keyboard.elliscode.com/admin.html`). CloudFront distribution
   `E2MNH6G39DSLIK`, `/rules/*` uses CachingDisabled + SimpleCORS. Saves are a
