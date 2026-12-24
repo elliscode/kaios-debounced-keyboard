@@ -365,11 +365,41 @@ ignores values it doesn't know, so typing in that field is unchanged.
 - Code: `app/js/voice_typing.js` (keys, recording, upload, insert) and
   `app/js/voice_config.js` (login on `config.html`). Token in localStorage
   `keyboard.voice.v1`. Tests: `node tools/test_voice.mjs`.
-- Server side: `/voice/*` routes in `../kaios-debounced-keyboard-server`
-  (see its README).
+- Server side: see "The voice server" below.
 - The mic needs the `audio-capture` permission, added to the keyboard's
   manifest. The phone may keep the permissions from the stock install, so if
   the popup says the microphone can't be used, that is the reason.
+
+### The voice server
+
+**The default server, `https://api.keyboard.elliscode.com`, is the author's own
+and is for personal use only.** It is not a public service, and it only lets in
+the phone numbers in its `ADMIN_PHONES`. To use voice typing yourself, run your
+own server; writing it is left as an exercise for the reader. The author's
+server code is in `elliscode/kaios-debounced-keyboard-server` (`lambda/voice.js`
+and `lambda/gemini.js`, plus the voice login in `lambda/auth.js`), as a
+reference.
+
+Enter your server's address on the config page: **Voice** tab →
+**Voice server**, then **Save server**. **Use default** (or saving the box
+empty) goes back to the default. Saving a different server logs you out,
+because a login only works on the server that issued it.
+
+The setting is stored in localStorage `keyboard.voice.server.v1`. It must be
+a full `http://` or `https://` address; a trailing `/` is dropped. Every
+request is a `POST` to `<server>/voice/<route>` from the origin
+`http://keyboard.localhost`, so the server must allow that origin (CORS). The
+body is JSON sent as `text/plain` with no extra headers, so there is no CORS
+preflight. Replies are JSON. On an error, a `message` field is shown to the
+user, and a 401 forgets the login.
+
+| Route | Body | Reply |
+|---|---|---|
+| `/voice/otp` | `{phone}`: 10 digits | 200 once a code has been texted |
+| `/voice/login` | `{phone, otp}` | `{token, expiresAt}`: `expiresAt` in Unix seconds |
+| `/voice/check` | `{token}` | 200 if the login is still good (optionally `{expiresAt}`), 401 if not |
+| `/voice/logout` | `{token}` | 200 |
+| `/voice/transcribe` | `{token, audio, mimeType}`: `audio` is base64; `mimeType` is `audio/wav` (16 kHz mono 16-bit) or `audio/ogg` | `{text}` |
 
 ## Other apps
 
