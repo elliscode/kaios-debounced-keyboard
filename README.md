@@ -1,7 +1,7 @@
 # KaiOS 3 Enhancements (Nokia 2780, BLU B300V, Iris Flip)
 
 > This repo is for KaiOS 3. If you have a KaiOS 4 device, please go to the
-> `kaios4-debounced-keyboard` repo.
+> `kaios4-enhancements` repo.
 
 Patched versions of the phone's built-in apps, installed without root, without
 flashing, and without touching `/system`. Each one is optional and can be
