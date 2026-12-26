@@ -127,6 +127,17 @@ After `*#*#33284#*#*` only: `*#0606#` (MEID), `*#8378269#` or
   has the same bug wasn't checked; it hasn't been seen here.
 - **Startup animation.** On `/system`, which can't be changed.
 
+## Factory reset
+
+A factory reset removes the whole install, as on the 2780 (NOKIA-2780.md,
+"Factory reset"). Checked 2026-12-26 before reinstalling: every stock package in
+`/system` still matched `vendor/nokia-2760/`, the phone served the stock files
+again (TracFone start page and Up key back, no call screen fix or dialer
+debounce), and the keyboard's own files (`config.html`, `js/debounce.js`,
+`js/voice_typing.js`) came back 404.
+Reinstalled with `/mN` right after: every app deployed, a clean boot, and every
+patched file served again.
+
 ## Building
 
 ```
