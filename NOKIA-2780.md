@@ -36,3 +36,27 @@ Setup and deploy steps: SETUP.md. The other phones: BLU-B300V.md, IRIS-FLIP.md.
 
 Not compared: the MMS bug. It is in Gecko's network code, and there is no copy
 of the Nokia's to check. It hasn't been seen on this phone.
+
+## Factory reset
+
+A factory reset removes the whole install. Tried on a Nokia 2780 (one with no
+SIM) on 2026-12-25. Checked after the reset, before reinstalling:
+
+- After the reset, adb runs without root, so the installed apps' folder
+  (`/data/local/webapps`) can't be listed. What the phone serves was checked
+  instead: `curl -H 'Host: <app>.localhost' http://127.0.0.1/<file>` from
+  `adb shell -T`. Responses are raw deflate whatever `Accept-Encoding` says
+  (inflate with `zlib.decompress(body, -15)`).
+- The stock packages in `/system/b2g/webapps/` (system, launcher, gallery,
+  video, clock, callscreen) matched `vendor/stock/*/SHA256SUMS.txt`: the
+  install never changes `/system`.
+- Every file our builds change was served in its stock form.
+- Files that exist only in our keyboard build (`config.html`,
+  `js/debounce.js`, `js/voice_typing.js`) came back 404.
+
+Reinstalling: "Enable ADB" again (SETUP.md), a power cycle, then the full
+deploy. Every app installed, and after the reboot every patched file was served
+patched (keyboard 22 of 22, System 13, Launcher 2, Gallery 6, Video 4, Clock 9,
+call screen 2), with no script errors in the log. Saved settings don't come
+back: keyboard settings, prediction rules, key actions and the voice login are
+at their defaults until set again.

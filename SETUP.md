@@ -210,6 +210,9 @@ javascript:import('http://127.0.0.1:8088/nr')
 Reboot. Log tag: `[kbrecover]`.
 
 A factory reset also removes the install, if you ever want a clean slate.
+Every app goes back to stock, and the keyboard settings, prediction rules,
+key actions and voice login go back to their defaults. To reinstall, start
+again from "Enable ADB" (tried on a Nokia 2780, 2026-12-25).
 
 ## Changing settings later
 
