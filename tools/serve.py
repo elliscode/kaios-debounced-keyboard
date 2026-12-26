@@ -2,11 +2,11 @@
 """serve.py — one-file dev server for the phone deploys.
 
 Every address starts with the phone: n (Nokia 2780), b (BLU B300V), i (Iris
-Flip). Upper case works too. Each answers with any number after it (/nd7,
+Flip), m (Nokia 2760 Flip). Upper case works too. Each answers with any number after it (/nd7,
 /bg3, ...), so every import can use a URL the phone has never seen.
 
 Full deploy, one per phone:
-  /n  /b  /i   every app built for that phone, one after another (keyboard
+  /n  /b  /i  /m   every app built for that phone, one after another (keyboard
                first, System last). Apps the phone already has in exactly this
                build are skipped ("UP TO DATE"). Log tag [alldeploy]; the last
                line lists what happened to each app. Reboot once afterwards.
@@ -28,8 +28,8 @@ Per app (the phone letter, then):
   c  Contacts deploy     k  Contacts rollback
   e  Settings deploy     f  Settings rollback
   Nokia files: build/nokia-2780/deploy_selfcontained.js for the keyboard,
-  build/deploy_<app>.js and build/recover_<app>.js for the rest. BLU and Iris:
-  build/<device>/.
+  build/deploy_<app>.js and build/recover_<app>.js for the rest. BLU, Iris and
+  Nokia 2760: build/<device>/.
   /    anything else from this repo (handy for reading files)
 
 Run on the Mac:
@@ -94,9 +94,24 @@ ALIASES = {
     "/iu": "build/iris-flip/recover_clock.js",
     "/io": "build/iris-flip/deploy_callscreen.js",
     "/ij": "build/iris-flip/recover_callscreen.js",
+    "/md": "build/nokia-2760/deploy_selfcontained.js",
+    "/mr": "deploy/fs_recover.js",
+    "/ml": "deploy/vroot_list.js",
+    "/mg": "build/nokia-2760/deploy_gallery.js",
+    "/mh": "build/nokia-2760/recover_gallery.js",
+    "/mv": "build/nokia-2760/deploy_video.js",
+    "/mw": "build/nokia-2760/recover_video.js",
+    "/ms": "build/nokia-2760/deploy_system.js",
+    "/mt": "build/nokia-2760/recover_system.js",
+    "/mp": "build/nokia-2760/deploy_launcher.js",
+    "/mq": "build/nokia-2760/recover_launcher.js",
+    "/ma": "build/nokia-2760/deploy_clock.js",
+    "/mu": "build/nokia-2760/recover_clock.js",
+    "/mo": "build/nokia-2760/deploy_callscreen.js",
+    "/mj": "build/nokia-2760/recover_callscreen.js",
 }
 
-PHONES = {"n": "Nokia 2780", "b": "BLU B300V", "i": "Iris Flip"}
+PHONES = {"n": "Nokia 2780", "b": "BLU B300V", "i": "Iris Flip", "m": "Nokia 2760 Flip"}
 
 # Per phone: built, but installed only by its own address until proven on
 # that phone. The call screen's first version froze boots (OTHER_APPS.md,
@@ -202,14 +217,14 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0]
-        # Full deploy: /n, /b, /i with any number (/b7).
-        m = re.match(r"^/([nNbBiI])\d*$", path)
+        # Full deploy: /n, /b, /i, /m with any number (/b7).
+        m = re.match(r"^/([nNbBiImM])\d*$", path)
         if m:
             phone = m.group(1).lower()
             self.send_js(full_deploy(phone), f"full deploy for {PHONES[phone]}")
             return
         # Per app: /nd2, /bg3, ... (a new number avoids any cached module URL).
-        m = re.match(r"^/([nNbBiI])([a-z])\d*$", path)
+        m = re.match(r"^/([nNbBiImM])([a-z])\d*$", path)
         if m and m.group(2) == "x":
             phone = m.group(1).lower()
             self.send_js(cleanup_module(phone), f"cleanup for {PHONES[phone]}")
@@ -227,7 +242,7 @@ class Handler(SimpleHTTPRequestHandler):
         # The old Nokia addresses had no phone letter.
         if re.match(r"^/[a-z]\d*$", path):
             print(f"{path}: no such address. Every address starts with the phone now: "
-                  f"n{path[1:]} (Nokia), b{path[1:]} (BLU), i{path[1:]} (Iris)", flush=True)
+                  f"n{path[1:]} (Nokia 2780), b{path[1:]} (BLU), i{path[1:]} (Iris), m{path[1:]} (Nokia 2760)", flush=True)
             self.send_error(404)
             return
         super().do_GET()

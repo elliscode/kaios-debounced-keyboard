@@ -31,6 +31,7 @@ test:
 	node tools/test_extlight.mjs
 	node tools/test_callscreen_fix.mjs
 	node tools/test_dial_debounce.mjs
+	node tools/test_nokia2760.mjs
 	node tools/test_loadbar.mjs
 	node tools/test_helpkey_config.mjs
 	node tools/test_voice.mjs

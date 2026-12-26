@@ -1,9 +1,9 @@
 # Working on this repo
 
 kaios3-enhancements: patched builds of the stock keyboard and other built-in apps
-for KaiOS 3.1 (Gecko 84) on the Nokia 2780, the BLU B300V and the Iris Flip
+for KaiOS 3.1 (Gecko 84) on the Nokia 2780, the Nokia 2760 Flip, the BLU B300V and the Iris Flip
 (formerly kaios-debounced-keyboard). How it works: NOTES.md. Other apps:
-OTHER_APPS.md. Per phone: NOKIA-2780.md, BLU-B300V.md, IRIS-FLIP.md. Phone setup and deploy steps:
+OTHER_APPS.md. Per phone: NOKIA-2780.md, NOKIA-2760.md, BLU-B300V.md, IRIS-FLIP.md. Phone setup and deploy steps:
 SETUP.md.
 Settings and prediction rules: README.md.
 Hidden stock features found so far, and the plan to find the rest: HIDDEN-FEATURES.md.
@@ -15,11 +15,11 @@ Hidden stock features found so far, and the plan to find the rest: HIDDEN-FEATUR
   `keypad_maps.js`, `imeconnect_sdk.js`, `keypad.json`), and
   `devices/<device>/append/` holds text added to the end of a shared file. A
   file can't be in both `app/` and a device's `keyboard/`: the build stops.
-- Devices: `nokia-2780` (`/ndN`, `/nrN`), `blu-b300v` (`/bdN`, `/brN`) and
-  `iris-flip` (`/idN`, `/irN`). Every address starts with the phone's letter
-  (`n`, `b`, `i`), then the app's. The log line `[kbdeploy] build device=…`
+- Devices: `nokia-2780` (`/ndN`, `/nrN`), `nokia-2760` (`/mdN`, `/mrN`),
+  `blu-b300v` (`/bdN`, `/brN`) and `iris-flip` (`/idN`, `/irN`). Every
+  address starts with the phone's letter (`n`, `m`, `b`, `i`), then the app's. The log line `[kbdeploy] build device=…`
   says which build was deployed.
-- **Full deploy per phone: `/nN`, `/bN`, `/iN`** (tools/serve.py). Loads each
+- **Full deploy per phone: `/nN`, `/mN`, `/bN`, `/iN`** (tools/serve.py). Loads each
   of that phone's built deploys in turn, keyboard first and System last, and
   waits for each. Log tag `[alldeploy]`; its last line lists every app as
   `deployed`, `up to date` or `failed`. Every deploy (full or per app) skips an
@@ -45,6 +45,18 @@ Hidden stock features found so far, and the plan to find the rest: HIDDEN-FEATUR
   (`/ngN`, `/nvN`, `/nsN`, `/npN`): its stock apps differ. Its stock packages are
   in `vendor/blu-b300v/`, the Nokia's in `vendor/stock/` (`pull_stock.sh`
   picks by model).
+- **Nokia 2760 Flip** (TracFone, model `N139DL`, no SD slot): built
+  2026-12-25, deployed 2026-12-26 (`/mN`, 2 clean boots; no shutdown clip, Up =
+  flashlight, pinned sites start page all confirmed). Its apps are an earlier build of the 2780's: every
+  2780 edit applies, plus its own (`NOKIA2760_APPS`): empty browser start page
+  = pinned sites (stock: `m.tracfone.com`), Up = flashlight (stock:
+  `myportal.tracfone.com`), no TracFone shutdown clip. One 2780 anchor differs
+  by a variable (`M.default` for `I.default`). Stock: `vendor/nokia-2760/`.
+  Never mix its apps with the 2780's: the deploys refuse on the other's user
+  agent (`/N139DL|2760/i`; confirmed 2026-12-26:
+  `Mozilla/5.0 (Mobile; N139DL; rv:84.0) …`). SIM lock status:
+  `#83865625#`. `make build DEVICE=nokia-2760`, `build_media_apps.py --device
+  nokia-2760`, test `tools/test_nokia2760.mjs`. Details: NOKIA-2760.md.
 - **Iris Flip** (model `SH3320`): all built and deployed 2026-12-20, starting
   normally. If web certificates fail, check `adb shell date` first (IRIS-FLIP.md,
   "The clock can start in 1972").

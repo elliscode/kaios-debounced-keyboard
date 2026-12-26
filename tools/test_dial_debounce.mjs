@@ -101,7 +101,7 @@ await test("never throws: no SettingsObserver, a throwing one", () => {
 
 // The built Launchers: the edit is in DialerInput.onKeyDown, before the key is
 // inserted, and the bundle still parses.
-const BUILDS = { "nokia-2780": "build/launcher", "blu-b300v": "build/blu-b300v/launcher", "iris-flip": "build/iris-flip/launcher" };
+const BUILDS = { "nokia-2780": "build/launcher", "blu-b300v": "build/blu-b300v/launcher", "iris-flip": "build/iris-flip/launcher", "nokia-2760": "build/nokia-2760/launcher" };
 for (const [device, dir] of Object.entries(BUILDS)) {
   const zip = new URL("../" + dir + "/application.zip", import.meta.url).pathname;
   if (!existsSync(zip)) { console.log("skip " + device + ": no " + dir); continue; }

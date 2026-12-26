@@ -1,9 +1,9 @@
 # Setup — one new phone at a time
 
-Written for the Nokia 2780. The BLU B300V and the Iris Flip use the same
-steps with their own letter in front of every address: `n` Nokia, `b` BLU,
-`i` Iris. The normal install is the phone's **full deploy**, `/n1` (`/b1`,
-`/i1`), which installs every app built for that phone. Each phone's apps are
+Written for the Nokia 2780. The Nokia 2760 Flip, the BLU B300V and the Iris
+Flip use the same steps with their own letter in front of every address: `n`
+Nokia 2780, `m` Nokia 2760, `b` BLU, `i` Iris. The normal install is the
+phone's **full deploy**, `/n1` (`/m1`, `/b1`, `/i1`), which installs every app built for that phone. Each phone's apps are
 built from its own stock apps: never mix one phone's builds with another's
 (the deploy refuses if the phone's model doesn't match).
 
@@ -16,7 +16,7 @@ This is the exact path that works. The two non-obvious rules:
 
 ## 0. Prerequisites
 
-- Nokia 2780, BLU B300V or Iris Flip (KaiOS 3.1), USB **data** cable.
+- Nokia 2780, Nokia 2760 Flip, BLU B300V or Iris Flip (KaiOS 3.1), USB **data** cable.
 - Mac with Python 3 and `adb` (`zip` and `shasum` ship with macOS).
 - This repo:
   ```sh
@@ -113,6 +113,7 @@ make pull-stock && tools/pull_stock.sh launcher clock callscreen
 python3 tools/build_media_apps.py gallery video launcher system clock callscreen    # Nokia
 python3 tools/build_media_apps.py --device blu-b300v gallery video launcher system clock contact settings callscreen
 python3 tools/build_media_apps.py --device iris-flip gallery video launcher system clock callscreen
+python3 tools/build_media_apps.py --device nokia-2760 gallery video launcher system clock callscreen
 ```
 
 Skip this and the deploy installs just the keyboard and the Clock: it leaves
@@ -121,7 +122,7 @@ out any app that isn't built.
 **The System app:** a patched System app that doesn't start means a factory
 reset. Before the first deploy that includes it, compare the phone's
 `adb shell sha256sum /system/b2g/webapps/system/application.zip` with
-`vendor/<phone>/system/SHA256SUMS.txt` (`vendor/stock/` for the Nokia). A
+`vendor/<phone>/system/SHA256SUMS.txt` (`vendor/stock/` for the Nokia 2780). A
 different hash means different firmware: rebuild from that phone.
 
 **Deploy.** Still on the System page, with a number you haven't used before:
@@ -130,7 +131,7 @@ different hash means different firmware: rebuild from that phone.
 javascript:import('http://127.0.0.1:8088/n1')
 ```
 
-(`/b1` on the BLU, `/i1` on the Iris.) It runs that phone's deploys one after
+(`/m1` on the Nokia 2760, `/b1` on the BLU, `/i1` on the Iris.) It runs that phone's deploys one after
 another, keyboard first and System last, and skips any app the phone already
 has in exactly this build. Watch:
 

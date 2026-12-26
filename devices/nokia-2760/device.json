@@ -1,0 +1,7 @@
+{
+  "name": "Nokia 2760 Flip",
+  "platform": "KaiOS 3.1 (Gecko 84)",
+  "firmware": "N139DL (TracFone), QKQ1.200623.002, 00.2216.13.01",
+  "stock_keyboard_zip_sha256": "a56ec4961166be1e2e1ba1c4d930171708cceebeb30f8e57a2a7b1ad79ac6bc5",
+  "endpoints": { "deploy": "/mdN", "rollback": "/mrN" }
+}

@@ -4,7 +4,8 @@
 # /system/b2g/webapps/<app>/ is readable over adb (unlike /data/local/webapps).
 # The copies go to vendor/stock/<app>/ for the Nokia 2780 and to
 # vendor/blu-b300v/<app>/ for the BLU B300V, vendor/iris-flip/<app>/ for the
-# Iris Flip (gitignored: it's KaiOS's code).
+# Iris Flip, vendor/nokia-2760/<app>/ for the Nokia 2760 Flip (gitignored:
+# it's KaiOS's code). Any other model stops the script.
 # With two phones connected, pick one with ANDROID_SERIAL.
 # tools/build_media_apps.py builds from these.
 #
@@ -27,9 +28,15 @@ if [ "$model" = "B300V" ]; then
 elif [ "$model" = "SH3320" ]; then
   DEST="$ROOT/vendor/iris-flip"
   [ ${#APPS[@]} -gt 0 ] || APPS=(gallery video shared system launcher)
-else
+elif [ "$model" = "N139DL" ]; then
+  DEST="$ROOT/vendor/nokia-2760"
+  [ ${#APPS[@]} -gt 0 ] || APPS=(gallery video shared system launcher)
+elif [ "$model" = "Nokia 2780" ]; then
   DEST="$ROOT/vendor/stock"
   [ ${#APPS[@]} -gt 0 ] || APPS=(gallery video shared system)
+else
+  echo "error: unknown phone model '$model': add it here first" >&2
+  exit 1
 fi
 
 for app in "${APPS[@]}"; do

@@ -1,7 +1,8 @@
 # Iris Flip
 
 What is specific to this phone. How the patching works on every phone: NOTES.md.
-Setup and deploy steps: SETUP.md. The other phones: NOKIA-2780.md, BLU-B300V.md.
+Setup and deploy steps: SETUP.md. The other phones: NOKIA-2780.md, NOKIA-2760.md,
+BLU-B300V.md.
 
 Keyboard, Gallery, Video, Launcher and System deployed 2026-12-20; the phone starts
 and runs normally, with our startup picture. The heart key (as flashlight)

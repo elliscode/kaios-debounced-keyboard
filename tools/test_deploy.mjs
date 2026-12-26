@@ -92,6 +92,7 @@ async function test(name, fn) { try { await fn(); } catch (e) { console.error("F
 
 const NOKIA_UA = "Mozilla/5.0 (Mobile; Nokia 2780 Flip; rv:84.0) Gecko/84.0 Firefox/84.0 KAIOS/3.1";
 const BLU_UA = "Mozilla/5.0 (Mobile; B300V; rv:84.0) Gecko/84.0 Firefox/84.0 KAIOS/3.1";
+const N2760_UA = "Mozilla/5.0 (Mobile; N139DL; rv:84.0) Gecko/84.0 Firefox/84.0 KAIOS/3.1";
 const PLAIN_UA = "Mozilla/5.0 (Mobile; rv:84.0) Gecko/84.0 Firefox/84.0 KAIOS/3.1";
 
 await test("a new build is deployed; the stock one is kept as keyboard.stock", async () => {
@@ -129,6 +130,12 @@ await test("a build for another phone refuses and changes nothing", async () => 
   // No model in the user agent: carries on.
   assert.equal((await run(makeModule("nokia-2780", "new"), ph, PLAIN_UA)).result, "deployed");
   assert.equal((await run(makeModule("nokia-2780", "x"), phone("PKstock"), NOKIA_UA)).result, "deployed");
+  // The two Nokias never take each other's builds.
+  const n27 = await run(makeModule("nokia-2780", "new"), phone("PKstock"), N2760_UA);
+  assert.equal(n27.result, "failed");
+  assert.ok(n27.logs.some((l) => /looks like nokia-2760/.test(l)));
+  assert.equal((await run(makeModule("nokia-2760", "new"), phone("PKstock"), NOKIA_UA)).result, "failed");
+  assert.equal((await run(makeModule("nokia-2760", "new"), phone("PKstock"), N2760_UA)).result, "deployed");
 });
 
 await test("full deploy: that phone's apps only, keyboard first, System last", async () => {
@@ -140,7 +147,7 @@ await test("full deploy: that phone's apps only, keyboard first, System last", a
     { cwd: ROOT, encoding: "utf8" }));
   const built = (phoneLetter, app) => Object.entries(aliases).some(([key, target]) =>
     key[1] === phoneLetter && target.endsWith("/deploy_" + app + ".js") && existsSync(join(ROOT, target)));
-  for (const [phoneLetter, mustHave, mustNot] of [["b", ["clock", "contact", "settings"], []], ["n", ["clock"], ["contact", "settings"]], ["i", ["clock"], ["contact", "settings"]]]) {
+  for (const [phoneLetter, mustHave, mustNot] of [["b", ["clock", "contact", "settings"], []], ["n", ["clock"], ["contact", "settings"]], ["i", ["clock"], ["contact", "settings"]], ["m", ["clock", "callscreen"], ["contact", "settings"]]]) {
     const code = execFileSync("python3", ["-I", "-c", py, phoneLetter], { cwd: ROOT, encoding: "utf8" });
     const steps = JSON.parse(code.match(/const STEPS = (.*);/)[1]);
     const apps = steps.map((s) => s[1]);

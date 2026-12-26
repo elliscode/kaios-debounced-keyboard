@@ -9,7 +9,7 @@ const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 const HTML = read("app/config.html");
 const SRC = read("app/js/helpkey_config.js");
 const DEV = { nokia: read("devices/nokia-2780/keyboard/js/device_info.js"), blu: read("devices/blu-b300v/keyboard/js/device_info.js"),
-  iris: read("devices/iris-flip/keyboard/js/device_info.js") };
+  iris: read("devices/iris-flip/keyboard/js/device_info.js"), n2760: read("devices/nokia-2760/keyboard/js/device_info.js") };
 const settle = () => new Promise((r) => setTimeout(r, 5));
 const m = (h) => `http://${h}.localhost/manifest.webmanifest`;
 const SIDE = "home.customization.sidemenu";
@@ -232,6 +232,13 @@ await test("outside screen light: BLU only; saves the timeout in seconds, 0 = ne
   store["extlight.timeout"] = 42;
   p = await page(store, "blu");
   assert.equal(p.els["xl-timeout"].value, "180");
+});
+
+await test("nokia 2760: its own side menu list and the 2780's key sections", async () => {
+  const p = await page({ "helpkey.apps": APPS }, "n2760");
+  assert.deepEqual(p.slots(), [m("contact"), "http://cached.localhost/maps/manifest.webmanifest", m("fm"), m("youtube"), m("settings")]);
+  assert.match(p.status("sm"), /stock list/);
+  assert.ok(p.els["hk-single"].options.some((o) => o.value === "screenshot"), "side key offers screenshot");
 });
 
 await test("dialer cooldown: the 123 cooldown goes to dialer.debounce.cooldown", async () => {

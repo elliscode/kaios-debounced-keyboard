@@ -14,6 +14,11 @@ For the Iris Flip (--device iris-flip): vendor/iris-flip/<app>/ in,
 build/iris-flip/ out, the same letters with an i in front (/igN, /ihN, ...); the Nokia's
 start with n (/ngN, /nhN, ...). tools/serve.py lists them all.
 
+For the Nokia 2760 Flip (--device nokia-2760): vendor/nokia-2760/<app>/ in,
+build/nokia-2760/ out, the same letters with an m in front (/mgN, /msN, ...).
+Its apps are an earlier build of the 2780's, so it takes the 2780's edits plus
+a few of its own (NOKIA2760_APPS, NOKIA-2760.md).
+
 Nokia 2780 (default):
 Input:  vendor/stock/<app>/application.zip + manifest.webmanifest
         vendor/stock/shared/application.zip (for js/utils/media/mediadb.js)
@@ -803,6 +808,52 @@ BLU_APPS["callscreen"] = CALLSCREEN
 IRIS_APPS["callscreen"] = CALLSCREEN
 
 
+# Nokia 2760 Flip (TracFone, N139DL; NOKIA-2760.md). An earlier build of the
+# 2780's own code: every 2780 edit matches its stock apps except the home screen
+# arrows, where the minifier named the app launcher M instead of I. On top of
+# the 2780's changes, two TracFone defaults go and so does the shutdown clip.
+def _arrows_2760(edits):
+    old = 'if(!j.customEvtentKey(t,r,I.default)){switch(t){case"ArrowLeft":'
+    out = [e for e in edits if e[1] != old]
+    if len(out) != len(edits) - 1:
+        sys.exit("_arrows_2760: the 2780's arrow edit wasn't found once")
+    hit = [e for e in edits if e[1] == old][0]
+    return out + [(hit[0], hit[1].replace("I.default", "M.default"), hit[2].replace("I.default", "M.default"))]
+
+
+NOKIA2760_APPS = {
+    "gallery": APPS["gallery"],
+    "video": APPS["video"],
+    "clock": APPS["clock"],
+    "callscreen": CALLSCREEN,
+    "system": {
+        **APPS["system"],
+        # Shutdown: without TracFone's clip the phone powers off at once
+        # (js/sleep_menu.js, logoLoader.onnotfound), as on the Iris. The
+        # startup splash is /system/media/bootanimation.zip: can't be changed.
+        "remove": ["resources/power/Nokia_N139DL_TF_PDG_240x320_MP4_90f.mp4"],
+        "edits": APPS["system"]["edits"] + [
+            # Browser start page: an empty browser.homepage.url opened
+            # m.tracfone.com; now the pinned sites page, as on the 2780.
+            ("js/browser_settings.js",
+             'this.homepageUrl=e?e||"":"https://m.tracfone.com",',
+             'this.homepageUrl=e&&e||"",'),
+        ],
+    },
+    "launcher": {
+        **APPS["launcher"],
+        "edits": _arrows_2760(APPS["launcher"]["edits"]) + [
+            # Up on the home screen opened myportal.tracfone.com; now it
+            # toggles the flashlight, as on the 2780 (holding Up already did).
+            # An action picked on the config page still takes over Up.
+            ("dist/app.bundle.js",
+             'case"ArrowUp":(0,F.launchBrowser)("http://myportal.tracfone.com/")}}}',
+             'case"ArrowUp":A.default.toggle()}}}'),
+        ],
+    },
+}
+
+
 # Per device: app table, stock packages, output directory, default apps.
 DEVICES = {
     "nokia-2780": (APPS, os.path.join(ROOT, "vendor", "stock"),
@@ -811,6 +862,8 @@ DEVICES = {
                   os.path.join(ROOT, "build", "blu-b300v"), ["gallery", "video"]),
     "iris-flip": (IRIS_APPS, os.path.join(ROOT, "vendor", "iris-flip"),
                   os.path.join(ROOT, "build", "iris-flip"), ["gallery", "video"]),
+    "nokia-2760": (NOKIA2760_APPS, os.path.join(ROOT, "vendor", "nokia-2760"),
+                   os.path.join(ROOT, "build", "nokia-2760"), ["gallery", "video"]),
 }
 
 

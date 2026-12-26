@@ -218,7 +218,7 @@ tools/pull_stock.sh callscreen               # the call screen
 python3 tools/build_media_apps.py callscreen # call screen, only when named
 ```
 
-Other phones: add `--device blu-b300v` or `--device iris-flip`.
+Other phones: add `--device blu-b300v`, `--device iris-flip` or `--device nokia-2760`.
 
 Every edit is an exact text match that must match once, so a different stock
 build stops the build with an error instead of patching the wrong place.

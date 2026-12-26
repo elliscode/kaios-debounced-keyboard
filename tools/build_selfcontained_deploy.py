@@ -62,7 +62,7 @@ const BACKUP = APP + ".stock";
 
 // Model names that appear in a phone's user agent, per build. A deploy refuses
 // only when the user agent names another phone; no name = carry on.
-const MODELS = { "nokia-2780": /2780/, "blu-b300v": /B300V/i, "iris-flip": /SH3320/i };
+const MODELS = { "nokia-2780": /2780/, "blu-b300v": /B300V/i, "iris-flip": /SH3320/i, "nokia-2760": /N139DL|2760/i };
 
 function rep(msg) {
   try { console.log("[__TAG__] " + msg); } catch (e) {}

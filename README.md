@@ -1,4 +1,4 @@
-# KaiOS 3 Enhancements (Nokia 2780, BLU B300V, Iris Flip)
+# KaiOS 3 Enhancements (Nokia 2780, Nokia 2760 Flip, BLU B300V, Iris Flip)
 
 > This repo is for KaiOS 3. If you have a KaiOS 4 device, please go to the
 > `kaios4-enhancements` repo.
@@ -16,14 +16,14 @@ rolled back to stock.
   OTHER_APPS.md lists them.
 
 **Quick start:** SETUP.md · **How/why it works:** NOTES.md ·
-**Other apps:** OTHER_APPS.md · **Per phone:** NOKIA-2780.md, BLU-B300V.md, IRIS-FLIP.md
+**Other apps:** OTHER_APPS.md · **Per phone:** NOKIA-2780.md, NOKIA-2760.md, BLU-B300V.md, IRIS-FLIP.md
 
 ## What this repo contains
 
 - `app/` — keyboard source shared by every phone (`js/debounce*.js`,
   `js/predict*.js`, `config.html`, and the stock files that don't differ).
 - `devices/<device>/` — the stock files that differ per phone: `nokia-2780`,
-  `blu-b300v` and `iris-flip`.
+  `nokia-2760`, `blu-b300v` and `iris-flip`.
 - `build/<device>/application.zip` — signed package (OStore-style signature block).
 - `build/<device>/deploy_selfcontained.js` — deploy module with the package embedded, so
   the phone needs no XHR (the System page's CSP blocks it).
@@ -90,6 +90,8 @@ python3 tools/build_media_apps.py gallery video launcher system clock callscreen
 python3 tools/build_media_apps.py --device blu-b300v gallery video launcher system clock contact settings callscreen
 # Iris Flip
 python3 tools/build_media_apps.py --device iris-flip gallery video launcher system clock callscreen
+# Nokia 2760 Flip
+python3 tools/build_media_apps.py --device nokia-2760 gallery video launcher system clock callscreen
 ```
 
 Skipping this is fine: the deploy below then installs just the keyboard and

@@ -11,7 +11,8 @@
  * otherwise the OLDEST APP.previous-* (the first deploy that predates the
  * .stock naming moved the stock symlink there). The current entry is renamed
  * to APP.ours-<time>. Nothing is deleted except an empty APP.stock. Reboot
- * afterwards.
+ * afterwards. The next deploy, or /nxN /bxN /ixN, deletes APP.ours-*
+ * (deploy/vroot_cleanup.js).
  */
 
 const APP = "clock";
