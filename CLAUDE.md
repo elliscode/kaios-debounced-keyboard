@@ -46,8 +46,9 @@ Hidden stock features found so far, and the plan to find the rest: HIDDEN-FEATUR
   in `vendor/blu-b300v/`, the Nokia's in `vendor/stock/` (`pull_stock.sh`
   picks by model).
 - **Nokia 2760 Flip** (TracFone, model `N139DL`, no SD slot): built
-  2026-12-25, deployed 2026-12-26 (`/mN`, 2 clean boots; no shutdown clip, Up =
-  flashlight, pinned sites start page all confirmed). Its apps are an earlier build of the 2780's: every
+  2026-12-25, deployed 2026-12-26 (`/mN`, 4 clean boots; no shutdown clip, Up =
+  flashlight, pinned sites start page, side key screenshot all confirmed;
+  `#83865625#` showed "Device Unlocked"). Its apps are an earlier build of the 2780's: every
   2780 edit applies, plus its own (`NOKIA2760_APPS`): empty browser start page
   = pinned sites (stock: `m.tracfone.com`), Up = flashlight (stock:
   `myportal.tracfone.com`), no TracFone shutdown clip. One 2780 anchor differs

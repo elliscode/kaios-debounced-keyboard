@@ -5,8 +5,9 @@ Setup and deploy steps: SETUP.md. The other phones: NOKIA-2780.md,
 BLU-B300V.md, IRIS-FLIP.md.
 
 Built 2026-12-25 and deployed 2026-12-26 with the full deploy (`/mN`): every app
-installed, the phone boots normally (2 clean boots so far). Tried and working: no
-shutdown clip, Up = flashlight, the browser opens on the pinned sites page.
+installed, 4 clean boots in a row. Tried and working: no shutdown clip, Up =
+flashlight, the browser opens on the pinned sites page, the side key's "Take a
+screenshot". This phone is unlocked: `#83865625#` showed "Device Unlocked".
 
 ## The phone
 

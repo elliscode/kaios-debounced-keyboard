@@ -105,7 +105,8 @@ tools/reverse-all.sh
 And on the phone (the loader must be redone after the reboot):
 
 1. jscalated.netlify.app → **Load JScalated** → the two lines again.
-2. Then, with the phone's letter (`n` Nokia, `b` BLU, `i` Iris) and a number
+2. Then, with the phone's letter (`n` Nokia 2780, `m` Nokia 2760, `b` BLU,
+   `i` Iris) and a number
    you haven't used before:
    ```
    javascript:import('http://127.0.0.1:8088/n1')
@@ -418,15 +419,20 @@ rolling back just that app (OTHER_APPS.md):
   after Notices opens (a bounced left soft key cleared a notice). On the
   BLU it also fixes MMS downloads that failed until a reboot, the loading
   bar that stayed on pages opened from a tile, and lights the outside screen
-  as a flashlight. On the Nokia and the Iris, notification pop-ups show the
-  whole message instead of one cut-off line (long texts with a code at the
-  end). Test this one on a spare phone first.
+  as a flashlight. On the Nokia 2760 it drops TracFone's defaults: the
+  browser opens on the pinned sites page instead of `m.tracfone.com`, and
+  the phone powers off without TracFone's shutdown clip. On both Nokias and
+  the Iris, notification pop-ups show the whole message instead of one
+  cut-off line (long texts with a code at the end). Test this one on a spare
+  phone first.
 - **Launcher / home screen:** the quick dial key on the side runs an
   action you pick for 1, 2, 3 presses and a long press (open an app,
   web page, flashlight, take a screenshot, nothing), and so do the arrow keys
   on the home screen (all but the screenshot). On the Iris the heart key gets
   the same choices.
   The BLU has no flashlight: there it lights the outside screen white.
+  On the Nokia 2760, Up on the home screen toggles the flashlight (as on the
+  2780) instead of opening TracFone's web page.
   Set on `config.html` under **Quick dial key** and **Home screen keys**.
   The dialer also gets the keyboard's 123 cooldown, so a bouncing key
   doesn't enter one digit twice (`666` from one press of 6).
