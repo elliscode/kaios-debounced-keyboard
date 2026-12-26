@@ -9,7 +9,9 @@
  *
  * Actions come from the system settings helpkey.action.{single,double,triple,long},
  * written by the keyboard's config page. Values: "default" (stock behavior),
- * "none", "flashlight", "app:<manifest URL>". Anything else means "default".
+ * "none", "flashlight", "screenshot", "app:<manifest URL>". Anything else means
+ * "default". "screenshot" is taken by the patched System app
+ * (media/screenshot_system.js), so here it only counts as handled.
  *
  * A third edit calls window.__homeKey(event, openSideMenu) from the home
  * screen's keydown handler (MainView), with the same return convention. Its actions come from
@@ -60,6 +62,12 @@
       return "default";
     };
 
+    // The side key also takes "screenshot" (home screen keys don't: a shot of
+    // the home screen isn't useful).
+    var normalizeSide = function (v) {
+      return v === "screenshot" ? v : normalize(v);
+    };
+
     var normalizeArrow = function (v) {
       return v === "sidemenu" || v === "quicksettings" ? v : normalize(v);
     };
@@ -70,7 +78,7 @@
     var watch = function () {
       if (watching || !so()) return;
       watching = true;
-      watchInto("helpkey.action.", actions, normalize);
+      watchInto("helpkey.action.", actions, normalizeSide);
       watchInto("homekey.action.", arrowActions, normalizeArrow);
       watchInto("homekey.action.", holdActions, function (v) {
         return v === "sidemenu" ? v : normalize(v);
@@ -119,7 +127,7 @@
         var a = actions[p];
         log(p + " -> " + a);
         if (a === "default") return false;
-        if (a === "none") return true;
+        if (a === "none" || a === "screenshot") return true;
         try { run(a); } catch (e) { log("error " + p + ": " + (e && e.message || e)); }
         return true;
       } catch (e) {

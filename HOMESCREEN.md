@@ -88,6 +88,7 @@ Each of the four patterns gets one of these:
 | No action | `none` | Nothing. For 3 presses this also stops the "Quick Dial Disabled" dialog |
 | Open app | `app:<manifest URL>` | `window.open(url, "_blank", "kind=app,noopener=yes")`, the same call the Launcher's own `launch()` uses |
 | Flashlight | `flashlight` | Turn the flashlight on/off. The Launcher already has the `flashlight` permission |
+| Take a screenshot | `screenshot` | Side key only (not the home screen keys). Taken by the patched System app, below |
 
 "Record audio" is "Open app" pointed at a recorder app. If the stock
 recorder doesn't fit, write a small recorder app of our own that starts
@@ -103,6 +104,73 @@ action in `media/helpkey.js` and ship it in the build, like `flashlight`.
 
 Defaults when a setting is missing or can't be read: `default` for all four
 patterns, so an unconfigured phone behaves like stock.
+
+### Screenshot (side key and heart key)
+
+The stock shortcut is `*` and `#` together, in any app: the System app's
+`js/hardware_buttons.js` sends a `screenshot` event, and `js/screenshot.js`
+vibrates, saves a PNG to `DCIM/screenshots/` (SD card) and shows a notice. The
+"Take a screenshot" action sends that same event, so only keys that work in
+any app offer it: the side key (Nokia, BLU) and the heart key (Iris). The home
+screen arrows and Hold OK don't: they would only ever capture the home screen.
+
+- Side key: `media/screenshot_system.js`, prepended to the System app's
+  `js/hardware_buttons.js` (Nokia and BLU builds). It watches the same
+  press-pattern settings the Launcher does and `helpkey.action.*`, and takes
+  the shot itself, because the System app always runs while the Launcher can
+  be closed to free memory when another app is open. The Launcher only treats
+  `screenshot` as handled (no stock action, such as the Quick Dial dialog).
+  With SOS on (or not read yet), 1 press, 2 presses and long press are left
+  alone; 3 presses always count. On the BLU with the lid closed, 1 press
+  stays the outside screen light.
+- Heart key: `media/favkey_system.js` sends the event directly. Stock skips
+  the heart key during a call, so this one runs before stock's call check.
+
+Why it's worth having even with `*` + `#`: during a call the stock shortcut
+does take the screenshot, but the call screen also sends both keys as loud
+tones (DTMF) to the other person. The side key sends nothing.
+
+BLU: deployed 2026-12-24; 2 presses took a screenshot during a call (the call
+screen). Nokia: deployed 2026-12-24, worked. Iris (heart key): deployed
+2026-12-25. The first build didn't work in the call screen (it came after
+stock's call check); the fixed build, deployed the same day, took a
+screenshot in the call screen with no `*#` dialed. Test: `tools/test_helpkey.mjs`,
+`tools/test_helpkey_config.mjs`.
+
+#### Idea: a screenshot of the outside screen (not built)
+
+Tracked, not wanted soon. Found 2026-12-24 by reading the BLU's Gecko
+(`/system/b2g/omni.ja`, readable over adb).
+
+- Why `*` + `#` can't: the System app's `take-screenshot` goes to
+  `embedder.takeScreenshot()` (`chrome/content/embedding/web-embedder.js`),
+  which is `Screenshot.get(this.shellWindow)` (`modules/Screenshot.jsm`): a
+  `drawWindow` of the inside screen's shell window only.
+- The outside screen is a separate top-level window,
+  `chrome/content/shell_remote.html` (`windowtype="navigator:remote-browser"`).
+  Its `shell_remote.js` loads the pref `b2g.multiscreen.system_remote_url`
+  (the System app's `index_remote.html`) into a `type="chrome"` browser.
+- Plan: from the System app's main page (chrome privileges, as
+  `media/clatfix_system.js` uses), `ChromeUtils.import` Services and
+  Screenshot.jsm, find the window with
+  `Services.wm.getMostRecentWindow("navigator:remote-browser")`, call
+  `Screenshot.get(thatWindow)`, and dispatch `take-screenshot-finished` with
+  the file. The stock `js/screenshot.js` then saves it to `DCIM/screenshots/`
+  with the usual vibration and notice.
+- A new action, "Screenshot of the outside screen", next to "Take a
+  screenshot" (side key; Iris heart key), in `media/screenshot_system.js` and
+  `media/favkey_system.js`.
+- It draws what the page shows, lit or not, so it can be triggered with the
+  lid open (with the lid closed, 1 press is the BLU's light, and 2 or 3
+  presses probably don't register).
+- Unknowns: whether KaiOS registers that window with the window mediator (if
+  not, look for another handle: an observer topic such as `shell-ready`
+  passes the window, or walk `Services.wm.getEnumerator(null)`), and whether
+  `drawWindow` with `DRAWWINDOW_USE_WIDGET_LAYERS` includes the chrome
+  browser's page (expected, since the inside screen works the same way).
+- All three phones have an outside screen and the same Gecko 84, so it should
+  carry over; try the BLU first. It's a System app change: run it only on a
+  key press, catch every error (worst case: no screenshot), nothing blocking.
 
 ## The patch
 
@@ -390,5 +458,6 @@ Built 2026-12-20 (`make launcher DEVICE=iris-flip`) and deployed the same day.
 - Heart key: Gecko reports it as `Favorites`, and the **System app**
   (`js/hardware_buttons.js`) opens the favorite contacts with it from any app.
   `media/favkey_system.js` runs the setting `favkey.action.press` instead: an app,
-  a web page, the flashlight (tried, works) or nothing. Config page, "Heart key". During a call
-  it does nothing, as in stock.
+  a web page, the flashlight (tried, works), a screenshot or nothing. Config page, "Heart key". During a call
+  a screenshot and the flashlight still work (`window.__favKeyAnywhere`, before
+  stock's call check); an app or page doesn't open, as in stock.

@@ -109,10 +109,10 @@ Contacts and Settings) are built from the phone's own stock apps, which
 aren't in the repo. With the phone connected:
 
 ```sh
-make pull-stock && tools/pull_stock.sh launcher clock
-python3 tools/build_media_apps.py gallery video launcher system clock    # Nokia
-python3 tools/build_media_apps.py --device blu-b300v gallery video launcher system clock contact settings
-python3 tools/build_media_apps.py --device iris-flip gallery video launcher system clock
+make pull-stock && tools/pull_stock.sh launcher clock callscreen
+python3 tools/build_media_apps.py gallery video launcher system clock callscreen    # Nokia
+python3 tools/build_media_apps.py --device blu-b300v gallery video launcher system clock contact settings callscreen
+python3 tools/build_media_apps.py --device iris-flip gallery video launcher system clock callscreen
 ```
 
 Skip this and the deploy installs just the keyboard and the Clock: it leaves

@@ -82,14 +82,14 @@ must be connected:
 
 ```sh
 export ADB_VENDOR_KEYS=~/.config/kaios/adbkey   # JScalated shared key (SETUP.md)
-make pull-stock && tools/pull_stock.sh launcher clock
+make pull-stock && tools/pull_stock.sh launcher clock callscreen
 
 # Nokia 2780
-python3 tools/build_media_apps.py gallery video launcher system clock
+python3 tools/build_media_apps.py gallery video launcher system clock callscreen
 # BLU B300V
-python3 tools/build_media_apps.py --device blu-b300v gallery video launcher system clock contact settings
+python3 tools/build_media_apps.py --device blu-b300v gallery video launcher system clock contact settings callscreen
 # Iris Flip
-python3 tools/build_media_apps.py --device iris-flip gallery video launcher system clock
+python3 tools/build_media_apps.py --device iris-flip gallery video launcher system clock callscreen
 ```
 
 Skipping this is fine: the deploy below then installs just the keyboard and
@@ -416,13 +416,20 @@ rolling back just that app (OTHER_APPS.md):
   after Notices opens (a bounced left soft key cleared a notice). On the
   BLU it also fixes MMS downloads that failed until a reboot, the loading
   bar that stayed on pages opened from a tile, and lights the outside screen
-  as a flashlight. Test this one on a spare phone first.
+  as a flashlight. On the Nokia and the Iris, notification pop-ups show the
+  whole message instead of one cut-off line (long texts with a code at the
+  end). Test this one on a spare phone first.
 - **Launcher / home screen:** the quick dial key on the side runs an
   action you pick for 1, 2, 3 presses and a long press (open an app,
-  web page, flashlight, nothing), and so do the arrow keys on the home screen.
+  web page, flashlight, take a screenshot, nothing), and so do the arrow keys
+  on the home screen (all but the screenshot). On the Iris the heart key gets
+  the same choices.
   The BLU has no flashlight: there it lights the outside screen white.
   Set on `config.html` under **Quick dial key** and **Home screen keys**.
   **Side menu** there picks the five apps in the home screen's side menu.
+- **Call screen:** fixes the rare blank call screen (no number, no soft keys,
+  can't answer) that lasted until a reboot. The page reloads itself when it
+  finds itself broken.
 - **Contacts and Settings** (BLU only): SIM contacts and Move/Copy put back;
   the APN editor unlocked, with the MMS and A-GPS APNs listed.
 - **Clock:** the alarm and timer tone lists get our own Nuclear

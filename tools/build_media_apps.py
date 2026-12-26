@@ -7,7 +7,8 @@ vendor/blu-b300v/<app>/ and the output build/blu-b300v/<app>/,
 build/blu-b300v/deploy_<app>.js (/bgN, /bvN, /bsN, /bpN) and
 recover_<app>.js (/bhN, /bwN, /btN, /bqN). BLU only: contact (/bcN, /bkN),
 settings (/beN, /bfN). Clock: Nokia (/naN, /nuN), BLU (/baN, /buN) and Iris
-(/iaN, /iuN).
+(/iaN, /iuN). Call screen, every phone: deploy /noN /boN /ioN, rollback
+/njN /bjN /ijN.
 
 For the Iris Flip (--device iris-flip): vendor/iris-flip/<app>/ in,
 build/iris-flip/ out, the same letters with an i in front (/igN, /ihN, ...); the Nokia's
@@ -62,6 +63,17 @@ MEDIADB_EDITS = [
 # Rescan when the app comes back to the screen only if the last complete scan
 # is older than this (live add/delete events still arrive meanwhile).
 RESCAN_MS = 300000
+
+# Notification pop-ups: the message text wraps instead of one line cut off
+# with "...", as the BLU's stock CSS already does (Nokia, Iris). Long texts
+# with a code at the end become readable.
+TOAST_WRAP_EDIT = (
+    "dist/app.css",
+    "#notification-toaster-root .secondary span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis}",
+    "#notification-toaster-root .secondary span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:normal}")
+
+# Side key "Screenshot" action, System side (Nokia, BLU).
+SCREENSHOT_PREPEND = ("js/hardware_buttons.js", "media/screenshot_system.js")
 
 APPS = {
     "gallery": {
@@ -193,8 +205,12 @@ APPS = {
         "recover_tag": "srecover",
         "prepend": [
             ("js/homescreen_handler.js", "media/homekey_system.js"),
+            # Side key "Screenshot" action (HOMESCREEN.md). Not on the Iris
+            # (no side key): its list filters this out.
+            SCREENSHOT_PREPEND,
         ],
         "edits": [
+            TOAST_WRAP_EDIT,
             # --- Home screen arrows: which one opens quick settings ---
             ("js/homescreen_handler.js",
              "switch(this.clearHoldkeyTimerHandle(),e.key){",
@@ -610,7 +626,8 @@ BLU_APPS = {
             '{key:"componentDidMount",value:function(){var e;"BroadcastChannel"in window',
             "for(let e=0;e<n.length-i;e++)t.push(",
             'this.on("opened",',
-            "onKeyDown(e){var t=!1,i=") + [
+            "onKeyDown(e){var t=!1,i=",
+            TOAST_WRAP_EDIT[1]) + [  # the BLU's CSS already wraps
             # Loading bar stuck on pages opened from a home screen tile: reusing
             # the pre-made window loses its iframe reference (BLU-B300V.md,
             # "The loading bar stays on pages opened from a tile").
@@ -693,7 +710,8 @@ IRIS_APPS = {
         "deploy_tag": "sdeploy",
         "recover_tag": "srecover",
         # The last one ends up first in the file.
-        "prepend": [p for p in BLU_APPS["system"]["prepend"] if p != EXTLIGHT_PREPEND] + [
+        "prepend": [p for p in BLU_APPS["system"]["prepend"]
+                    if p not in (EXTLIGHT_PREPEND, SCREENSHOT_PREPEND)] + [
             ("js/homescreen_handler.js", "media/homekey_up.js"),
             ("js/hardware_buttons.js", "media/favkey_system.js"),
         ],
@@ -704,10 +722,15 @@ IRIS_APPS = {
         # in /system, which can't be changed. 240x320.
         "replace": {"resources/branding/initlogo.png": os.path.join("devices", "iris-flip", "startup.png")},
         "edits": without(
-            [e for e in BLU_APPS["system"]["edits"] if e not in EXTLIGHT_EDITS],
+            [e for e in BLU_APPS["system"]["edits"] if e not in EXTLIGHT_EDITS] + [TOAST_WRAP_EDIT],
             "'https://ajax.googleapis.com/", "'https://cdn.jsdelivr.net/", "'https://unpkg.com'") + [
-            # Heart key: the action picked on the config page. Calls keep the
-            # stock behavior (nothing happens).
+            # Heart key: the action picked on the config page. A screenshot or
+            # the flashlight goes first, before stock's call check, so both work
+            # during a call. Opening an app keeps the stock behavior in a call
+            # (nothing happens).
+            ("js/hardware_buttons.js",
+             'case"favorites-button-press":dump("--jyx-- enter favorite-key");',
+             'case"favorites-button-press":if(window.__favKeyAnywhere&&window.__favKeyAnywhere())return;dump("--jyx-- enter favorite-key");'),
             ("js/hardware_buttons.js",
              ':(dump("--jyx-open favorite list"),void navigator',
              ':window.__favKey&&window.__favKey(this.hardwareButtons)?void 0:(dump("--jyx-open favorite list"),void navigator'),
@@ -746,6 +769,24 @@ IRIS_APPS = {
 # Iris Clock: the same stock Clock list as the Nokia's (its 9 ac_* tones), so
 # the same edits add ours.
 IRIS_APPS["clock"] = APPS["clock"]
+
+# Call screen (all phones, same stock js/index.js): a call that shows only the
+# blank page with no working keys until a reboot. media/callscreen_fix.js
+# reloads the page when its api-daemon setup never finished or was lost.
+CALLSCREEN = {
+    "deploy_tag": "odeploy",
+    "recover_tag": "orecover",
+    "prepend": [("js/index.js", "media/callscreen_fix.js")],
+    "edits": [
+        # Mark the end of the page's setup (the fix reads it).
+        ("js/index.js",
+         "SdnContacts.init()})",
+         "SdnContacts.init(),window.__csReady=!0})"),
+    ],
+}
+APPS["callscreen"] = CALLSCREEN
+BLU_APPS["callscreen"] = CALLSCREEN
+IRIS_APPS["callscreen"] = CALLSCREEN
 
 
 # Per device: app table, stock packages, output directory, default apps.

@@ -6,6 +6,7 @@ for KaiOS 3.1 (Gecko 84) on the Nokia 2780, the BLU B300V and the Iris Flip
 OTHER_APPS.md. Per phone: NOKIA-2780.md, BLU-B300V.md, IRIS-FLIP.md. Phone setup and deploy steps:
 SETUP.md.
 Settings and prediction rules: README.md.
+Hidden stock features found so far, and the plan to find the rest: HIDDEN-FEATURES.md.
 
 ## Devices
 
@@ -116,6 +117,29 @@ Settings and prediction rules: README.md.
   (alarm with Nuclear, sent sound off, Make silent). Iris: timer rang with
   Nuclear and a screenshot notice used `silent.ogg` (logs); no SIM, so the
   sent sound wasn't tried.
+- Call screen (all phones): `python3 tools/build_media_apps.py [--device …]
+  callscreen`, `/noN` `/boN` `/ioN` deploy, `/njN` `/bjN` `/ijN` rollback, log
+  tags `odeploy`, `orecover`. Fixes the blank call screen that lasts until a
+  reboot (OTHER_APPS.md, "Call screen"). Its `dump()` and `console.log` don't
+  reach logcat: it marks reloads with `GET /manifest.webmanifest?csfix=…` in
+  the api-daemon log. **This page runs in the parent b2g process: nothing in it
+  may block** (no sessionStorage/localStorage/indexedDB, no sync XHR;
+  `tools/test_callscreen_fix.mjs` checks). The first version read
+  sessionStorage at load and froze 3 of 4 BLU boots on the splash screen
+  (main b2g thread stuck, 0 CPU, right after the call screen loaded;
+  2026-12-24). Forced restarts until one boot got through, then `/bjN`. That
+  version's calls worked when it did boot. The storage-free version: BLU
+  deployed 2026-12-24, 4 clean boots in a row (call screen loading first, the
+  order that froze), no `csfix` at the 1-minute check, voicemail and an
+  incoming call answered with the Call key worked. Nokia (a second 2780, no
+  SIM): deployed 2026-12-24, 4 clean boots; another 2780 (no SIM in it)
+  2026-12-25, 4 clean boots; calls not tried on a Nokia. Iris: same
+  `js/index.js` as the BLU, installed alone (`/ioN`) 2026-12-25, 4 clean
+  boots, a call dialed without a SIM showed the full call screen. Every
+  phone's full deploy now includes it (serve.py's `NOT_IN_FULL_DEPLOY` is
+  empty; it holds apps still being tried on a phone). The Iris call screen
+  has no Options → Messages. A broken call screen means calls can't be
+  answered: test a call right after the reboot.
 - BLU SIM lock (TracFone): BLU-B300V.md, "SIM lock". Never dial `#835625#`
   (relock menu) or send the modem lock commands.
 - Browser start page: the stock setting `browser.homepage.url`, read by the
@@ -191,7 +215,12 @@ Settings and prediction rules: README.md.
   volume keys while the lid is closed (`js/sound_manager.js`,
   `handleVolumeKey`), and ignores the soft keys for 500 ms after Notices
   opens (`NotificationView` in `dist/app.bundle.js`: SoftLeft there is
-  "Clear"). It decides which home screen arrow opens quick settings
+  "Clear"). Notification pop-ups wrap the message text instead of cutting it to
+  one line (`TOAST_WRAP_EDIT`, `dist/app.css`; Nokia and Iris only, the BLU's
+  stock CSS already wraps; Nokia deployed 2026-12-24, the screenshot notice
+  showed its whole text; Iris deployed 2026-12-25). The side key's "Take a screenshot" action is taken here too
+  (`media/screenshot_system.js`, Nokia and BLU; Iris heart key in
+  `media/favkey_system.js`; HOMESCREEN.md, "Screenshot"). It decides which home screen arrow opens quick settings
   (`media/homekey_system.js`, prepended to `js/homescreen_handler.js`; test:
   `tools/test_helpkey.mjs`). If a patched System app doesn't start,
   `/ntN` can't run (it needs the System page): the way back is a factory

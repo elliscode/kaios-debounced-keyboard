@@ -127,6 +127,26 @@ await test("blu: its own stock side menu and labels, flashlight = outside screen
   assert.match((await page({})).els["ak-up-label"].textContent, /flashlight/);
 });
 
+await test("screenshot: side key and heart key only, not home screen keys", async () => {
+  const has = (p, id) => p.els[id].options.some((o) => o.value === "screenshot" && /screenshot/i.test(o.textContent));
+  for (const dev of [undefined, "blu"]) {
+    const store = { "helpkey.apps": APPS, "helpkey.action.double": "screenshot" };
+    const p = await page(store, dev);
+    for (const k of ["single", "double", "triple", "long"]) assert.ok(has(p, "hk-" + k), (dev || "nokia") + " hk-" + k);
+    for (const k of ["up", "down", "left", "right"]) assert.ok(!has(p, "ak-" + k), (dev || "nokia") + " ak-" + k);
+    assert.equal(p.els["hk-double"].value, "screenshot");
+    await p.click("hk-save");
+    assert.equal(store["helpkey.action.double"], "screenshot");
+  }
+  const store = { "helpkey.apps": APPS };
+  const p = await page(store, "iris");
+  assert.ok(has(p, "fk-press"));
+  assert.ok(!has(p, "ok-ok") && !has(p, "ak-up"));
+  p.els["fk-press"].value = "screenshot";
+  await p.click("fk-save");
+  assert.equal(store["favkey.action.press"], "screenshot");
+});
+
 await test("browser start page: shows the stored page, saves empty for pinned sites", async () => {
   const HOME = "browser.homepage.url", store = { [HOME]: "https://www.google.com/" };
   const p = await page(store, "blu");

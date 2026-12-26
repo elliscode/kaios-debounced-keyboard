@@ -7,6 +7,8 @@
  * (media/helpkey.js) reads; changes apply on the next press. Reads the app
  * list the Launcher publishes in helpkey.apps.
  * Values: "default", "none", "flashlight", "app:<manifest URL or web page>".
+ * Side key and heart key also: "screenshot" (keys that work in any app; the
+ * patched System app takes it: media/screenshot_system.js, favkey_system.js).
  * favkey.action.press is the heart key (heartKey in device_info.js), run by the
  * patched System app (media/favkey_system.js).
  * homekey.action.ok is holding OK (phones with holdOk in device_info.js).
@@ -501,6 +503,9 @@
     });
   }
 
+  // Only for keys that work in any app (side key, heart key).
+  var SCREENSHOT = ["screenshot", "Take a screenshot"];
+
   function start() {
     describeDevice();
     var sections = [
@@ -514,14 +519,14 @@
       makeNotificationTone()
     ];
     if (DEVICE.heartKey) {
-      sections.push(makeSection("fk", "favkey.action.", ["press"], [["flashlight", "Flashlight on/off"]]));
+      sections.push(makeSection("fk", "favkey.action.", ["press"], [["flashlight", "Flashlight on/off"], SCREENSHOT]));
     }
     if (DEVICE.extLight) sections.push(makeExtLight());
     if (DEVICE.holdOk) {
       sections.push(makeSection("ok", "homekey.action.", ["ok"], [["sidemenu", "Open side menu"]]));
     }
     if (DEVICE.sideKey !== false) {
-      sections.unshift(makeSection("hk", "helpkey.action.", ["single", "double", "triple", "long"], []));
+      sections.unshift(makeSection("hk", "helpkey.action.", ["single", "double", "triple", "long"], [SCREENSHOT]));
     }
     function setStatus(text, isError) {
       sections.forEach(function (s) { s.setStatus(text, isError); });

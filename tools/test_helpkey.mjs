@@ -288,14 +288,14 @@ else await test("heart key: stock, app, web page, none, locked, in a call", asyn
     const got = [];
     const ctx = {
       console, setTimeout: () => 1, clearTimeout() {}, dump() {}, debug() {}, DUMP() {}, addEventListener() {},
-      dispatchEvent: (e) => got.push(e.type + " " + e.detail.url),
-      CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o.detail; } },
+      dispatchEvent: (e) => got.push(e.detail ? e.type + " " + e.detail.url : e.type),
+      CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } },
       BrowserKeyEventManager: class {}, WebActivity: class { constructor(n) { this.n = n; } start() { got.push("activity " + this.n); } },
       Service: { query: (q) => q === "locked" ? locked : q === "ScreenManager.lidOpened", request() {}, register() {}, currentApp: { manifestUrl: current } },
       AppsManager: { launch: (u) => got.push("launch " + u) },
       applications: { getByManifestURL: (u) => u === URL_CAM ? {} : null },
       SettingsObserver: { observe: observe || ((n, d, cb) => cb(n === "favkey.action.press" ? action : d)) },
-      navigator: { b2g: { telephony: { calls, conferenceGroup: { calls: [] } }, odmengineManager: { setPropertyValue: async () => {}, getPropertyValue: async () => "0" } } },
+      navigator: { b2g: { getFlashlightManager: async () => ({ set flashlightEnabled(v) { got.push("flashlight"); } }), telephony: { calls, conferenceGroup: { calls: [] } }, odmengineManager: { setPropertyValue: async () => {}, getPropertyValue: async () => "0" } } },
     };
     ctx.window = ctx;
     vm.createContext(ctx);
@@ -311,9 +311,15 @@ else await test("heart key: stock, app, web page, none, locked, in a call", asyn
   assert.deepEqual(await run("app:" + URL_CAM, { current: URL_CAM }), []);
   assert.deepEqual(await run("app:https://example.com/a"), ["webapps-launch https://example.com/a"]);
   assert.deepEqual(await run("none"), []);
-  assert.deepEqual(await run("flashlight"), []);
+  assert.deepEqual(await run("flashlight"), ["flashlight"]);
+  assert.deepEqual(await run("screenshot"), ["screenshot"]);
   assert.deepEqual(await run("app:" + URL_CAM, { locked: true }), []);
   assert.deepEqual(await run("app:" + URL_CAM, { calls: [{}] }), []);
+  // In a call (the call screen too): a screenshot and the flashlight still work.
+  assert.deepEqual(await run("screenshot", { calls: [{}] }), ["screenshot"]);
+  assert.deepEqual(await run("flashlight", { calls: [{}] }), ["flashlight"]);
+  assert.deepEqual(await run("default", { calls: [{}] }), []);
+  assert.deepEqual(await run("none", { calls: [{}] }), []);
 });
 
 // ------------------------------------------------ BLU B300V side key
@@ -385,6 +391,96 @@ await test("blu: flashlight lights the outside screen (writes extlight.toggle, a
   assert.equal(t.window.__homeKey({ key: "ArrowUp", preventDefault() {} }, () => {}), true);
   assert.deepEqual(t.writes.map((w) => w.name), ["extlight.toggle", "extlight.toggle"]);
   assert.notEqual(t.writes[0].value, t.writes[1].value);
+});
+
+// ------------------------------------------------ "Screenshot" on the side key
+await test("launcher: side key screenshot counts as handled, runs nothing; arrows don't take it", () => {
+  const t = load({ "helpkey.action.double": "screenshot", "helpkey.action.triple": "screenshot",
+    "homekey.action.up": "screenshot" });
+  assert.equal(t.window.__helpKey("dblpressed", false), true);
+  assert.equal(t.window.__helpKey("triplepress", false), true);   // no Quick Dial dialog
+  assert.equal(t.window.__helpKey("dblpressed", true), false);    // SOS wins
+  assert.equal(t.opened.length, 0);
+  assert.equal(t.writes.length, 0);
+  assert.equal(t.window.__homeKey({ key: "ArrowUp", preventDefault() {} }, () => {}), false); // stock
+});
+
+const SHOT = readFileSync(new URL("../media/screenshot_system.js", import.meta.url), "utf8");
+function loadShot(stored, { unread = [], throwing = false } = {}) {
+  const obs = {}, shots = [], clock = { now: 5000000 };
+  const ctx = {
+    Date: { now: () => clock.now }, Object,
+    CustomEvent: class { constructor(t) { this.type = t; } },
+    SettingsObserver: { observe(name, def, cb, only) {
+      if (throwing) throw new Error("boom");
+      (obs[name] = obs[name] || []).push(cb);
+      if (!only && !unread.includes(name)) cb(name in stored ? stored[name] : def, name);
+    } },
+  };
+  ctx.window = { dispatchEvent: (e) => shots.push(e.type) };
+  vm.createContext(ctx);
+  vm.runInContext(SHOT, ctx);
+  const set = (name, v) => (obs[name] || []).forEach((cb) => cb(v, name));
+  return { shots, set, clock, obs };
+}
+const SOS_OFF = { "accessibilitymode.enabled": false, "iceinformation.soscallon": false };
+
+await test("system: side key screenshot for the chosen pattern only", () => {
+  const t = loadShot({ ...SOS_OFF, "helpkey.action.double": "screenshot" });
+  t.set(PRESSED, "onepressed_true"); t.clock.now += 5000;
+  t.set(PRESSED, "longpressed"); t.clock.now += 5000;
+  t.set("quickdialmode.help.keypress", "triplepress"); t.clock.now += 5000;
+  assert.deepEqual(t.shots, []);
+  t.set(PRESSED, "dblpressed");
+  assert.deepEqual(t.shots, ["screenshot"]);
+  t.clock.now += 5000;
+  t.set(PRESSED, "dblpressed");                   // the same value again: a new press
+  assert.equal(t.shots.length, 2);
+  t.set(PRESSED, "dblpressed");                   // written twice for one press
+  assert.equal(t.shots.length, 2);
+  t.set(PRESSED, "onepressed_false");             // BLU lid closed: the outside light
+  assert.equal(t.shots.length, 2);
+});
+
+await test("system: 3 presses on both phones' settings; changes apply live", () => {
+  const t = loadShot({ ...SOS_OFF, "helpkey.action.triple": "screenshot" });
+  t.set("quickdialmode.help.keypress", "triplepress");   // Nokia
+  t.clock.now += 5000;
+  t.set(TRIPLE, "triplepress");                          // BLU
+  assert.equal(t.shots.length, 2);
+  t.set("helpkey.action.triple", "none");
+  t.clock.now += 5000;
+  t.set(TRIPLE, "triplepress");
+  assert.equal(t.shots.length, 2);
+  t.set("helpkey.action.single", "screenshot");
+  t.set(PRESSED, "onepressed_true");
+  assert.equal(t.shots.length, 3);
+});
+
+await test("system: SOS on or unread leaves 1, 2, long alone; 3 presses still count", () => {
+  const all = { "helpkey.action.single": "screenshot", "helpkey.action.double": "screenshot",
+    "helpkey.action.long": "screenshot", "helpkey.action.triple": "screenshot" };
+  for (const t of [loadShot({ ...all, "accessibilitymode.enabled": true, "iceinformation.soscallon": true }),
+                   loadShot(all, { unread: ["iceinformation.soscallon"] })]) {
+    for (const v of ["onepressed_true", "dblpressed", "longpressed"]) { t.set(PRESSED, v); t.clock.now += 5000; }
+    assert.deepEqual(t.shots, []);
+    t.set(TRIPLE, "triplepress");
+    assert.deepEqual(t.shots, ["screenshot"]);
+  }
+});
+
+await test("system: nothing set, junk values, a throwing SettingsObserver: no shot, no throw", () => {
+  const t = loadShot({ ...SOS_OFF, "helpkey.action.double": "app:javascript:x" });
+  for (const v of ["dblpressed", "onepressed_true", "triplepress", "longpressed", "", null, "toString"]) {
+    t.set(PRESSED, v); t.clock.now += 5000;
+  }
+  assert.deepEqual(t.shots, []);
+  loadShot({}, { throwing: true });
+});
+
+await test("system: nothing that blocks (no storage, no sync XHR)", () => {
+  const code = SHOT.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  assert.doesNotMatch(code, /sessionStorage|localStorage|indexedDB|XMLHttpRequest/);
 });
 
 console.log(`test_helpkey: ${n} tests passed`);
