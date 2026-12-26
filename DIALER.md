@@ -1,8 +1,13 @@
-# Dialer debounce (plan, not built yet)
+# Dialer debounce
 
 A bouncing key can enter one digit several times in the dialer (one press of
-6 gave `666`). The keyboard's debounce doesn't help there. This file describes
-where the dialer code is and how to add the same filter.
+6 gave `666`). The keyboard's debounce doesn't help there. The patched
+Launcher now applies the keyboard's 123 cooldown to the dialer on all 3
+phones (`media/dial_debounce.js`), deployed on all 3. Iris: deployed 2026-12-25; the config page
+wrote its 123 cooldown (130 ms) and the dialer dropped a bounce of 7 (44 ms).
+Nokia (BF3B4DFLU, keys that bounce): deployed 2026-12-25, dropped a bounce of
+2 (23 ms) and the number came out right. BLU: deployed 2026-12-25, the patched
+Launcher served after the reboot; no bounce in the first test.
 
 ## Where the dialer is
 
@@ -26,12 +31,12 @@ where the dialer code is and how to add the same filter.
   used after a reboot.
 
 Pull the stock package with `tools/pull_stock.sh launcher` (it goes to
-`vendor/stock/launcher/`, which is gitignored).
+`vendor/stock/launcher/`, `vendor/blu-b300v/launcher/` or `vendor/iris-flip/launcher/`, all gitignored).
 
 ## The rule
 
 The keyboard's cooldown, applied per key: drop a press of the same key that
-comes within `COOLDOWN_MS` (150 ms to start) of the last **kept** press of
+comes within the cooldown (the 123 one, 125 ms by default) of the last **kept** press of
 that key, measured down to down. Different keys are never blocked, so a fast
 `65` still works.
 
@@ -47,67 +52,49 @@ that key, measured down to down. Different keys are never blocked, so a fast
 - The `*` key cycles `*`, `+`, `,` when pressed again within 1 s. The filter
   runs first, so a bounce can't advance the cycle.
 
-## The patch
+## What was built
 
-1. A small script, for example `media/dial_debounce.js`, that defines
-   `window.__dialBounce(key, timeStamp)`. It returns `true` to drop the press,
-   keeps a per-key "last kept" time, and logs drops as
-   `[ldebounce] drop <key> <gap>ms`. Prepend it to `dist/app.bundle.js`; the
-   bundle starts with `webpackJsonp(`, with no `"use strict"` before it.
-2. One exact-match edit in `DialerInput.onKeyDown` (it matches once in the
-   stock bundle). Replace
+- `media/dial_debounce.js`, prepended to the Launcher's `dist/app.bundle.js`
+  on every phone (`DIAL_PREPEND` in `tools/build_media_apps.py`). It defines
+  `window.__dialBounce(key, timeStamp)`, which returns `true` to drop the
+  press and logs `[ldebounce] drop <key> <gap>ms`.
+- One edit in `DialerInput.onKeyDown` (`DIAL_EDIT`; the same anchor matches
+  once in the Nokia's, the BLU's and the Iris's stock bundle). Replace
 
-   ```
-   case"*":if(e.stopPropagation&&e.stopPropagation(),"0"===n&&void 0!==e.target&&b.isLandscape&&
-   ```
+  ```
+  case"*":if(e.stopPropagation&&e.stopPropagation(),"0"===n&&void 0!==e.target&&b.isLandscape&&
+  ```
 
-   with
+  with
 
-   ```
-   case"*":if(e.stopPropagation&&e.stopPropagation(),window.__dialBounce&&window.__dialBounce(n,e.timeStamp)){e.preventDefault&&e.preventDefault();break}if("0"===n&&void 0!==e.target&&b.isLandscape&&
-   ```
+  ```
+  case"*":if(e.stopPropagation&&e.stopPropagation(),window.__dialBounce&&window.__dialBounce(n,e.timeStamp)){e.preventDefault&&e.preventDefault();break}if("0"===n&&void 0!==e.target&&b.isLandscape&&
+  ```
 
-   The rest of the original `if(...)` condition stays a valid
-   comma-expression.
-3. A `launcher` entry in `tools/build_media_apps.py`, built like `system`
-   (no perf log, no MediaDB). Add a generic "prepend this file" step for
-   step 1. Run it only when named: `python3 tools/build_media_apps.py launcher`.
-   HOMESCREEN.md (quick dial key remap) patches the same Launcher bundle, so
-   both changes go into this one entry.
-4. Endpoints in `tools/serve.py`: `/npN` deploy (`build/deploy_launcher.js`)
-   and `/nqN` rollback (`build/recover_launcher.js`). Log tags `ldeploy` and
-   `lrecover`.
-5. Add `/build/launcher/`, `/build/deploy_launcher.js` and
-   `/build/recover_launcher.js` to `.gitignore` (they contain KaiOS's code).
-6. Update OTHER_APPS.md and CLAUDE.md.
+  The BLU also checks `*` and `#` again on key release (`keydownChar`); a
+  dropped press leaves that check with nothing to undo.
+- A gap below -1 s means the event clock and `performance.now()` don't
+  agree, and the press is kept, so a stale time can never block a key.
+- The cooldown is the system setting `dialer.debounce.cooldown` (ms, 0 =
+  off), watched with `SettingsObserver`, so a change applies on the next key
+  press. Missing or unreadable: 125 ms (the keyboard's default).
+- The config page writes that setting from the keyboard's **123 cooldown** (0
+  when the debounce is off): on Save, and each time the page connects to the
+  settings service (`app/js/helpkey_config.js`, `window.__syncDialCooldown`).
+  Save shows `Dialer: N ms.` when the write went through.
+- Tests: `tools/test_dial_debounce.mjs` (the rule, the setting, and the edit in
+  each built Launcher) and `tools/test_helpkey_config.mjs` (the config page
+  write).
+- Deploy with the Launcher: `/npN`, `/bpN`, `/ipN` or the full deploy.
 
-Checks before deploying: the edit anchor matches once, `node --check` passes
-on the patched bundle, and a Node test of `__dialBounce` passes (bounces at
-40, 90 and 140 ms dropped; a real press at 300 ms kept; another key never
-blocked).
-
-## Settings on the config page (optional, after the patch works)
-
-The Launcher can't read the keyboard's settings (they belong to the keyboard
-app), but both apps have read and write access to the phone's system settings:
-
-- The keyboard config page gets a Dialer section with "Dialer cooldown (ms)"
-  (0 = off). It saves to a system setting such as `dialer.debounce.cooldown`.
-- The Launcher script reads that setting with `SettingsObserver` (the dialer
-  already uses it for `phone.ring.keypad`) and watches for changes, so a
-  change applies the next time you dial, with no reboot or redeploy.
-- If the setting is missing or can't be read, it uses 150 ms.
-- `config.html` doesn't load the shared settings scripts (`lib_session.js`,
-  `settings_observer.js` and so on) yet. The keyboard's `index.html` does.
-
-Open question: test first that the config page can **write** a system
-setting. Nothing so far shows a write from that page working.
+To try it: dial a number with a real double (`66`) and a single press of a
+key that bounces, then `adb logcat -d | grep ldebounce`.
 
 ## Risks
 
 - The Launcher is the home screen. If a patched Launcher doesn't start, it
-  may be hard to reach the browser to run the rollback (`/nqN`). Keep the
-  change small, and test on a spare phone first.
+  may be hard to reach the browser to run the rollback (`/nqN`, `/bqN`,
+  `/iqN`). Keep the change small, and test on a spare phone first.
 - Before deploying to a phone, compare the SHA-256 of that phone's
   `/system/b2g/webapps/launcher/application.zip` with the stock copy the
   build used. A different hash means different firmware: pull and rebuild

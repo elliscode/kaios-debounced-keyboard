@@ -426,6 +426,8 @@ rolling back just that app (OTHER_APPS.md):
   the same choices.
   The BLU has no flashlight: there it lights the outside screen white.
   Set on `config.html` under **Quick dial key** and **Home screen keys**.
+  The dialer also gets the keyboard's 123 cooldown, so a bouncing key
+  doesn't enter one digit twice (`666` from one press of 6).
   **Side menu** there picks the five apps in the home screen's side menu.
 - **Call screen:** fixes the rare blank call screen (no number, no soft keys,
   can't answer) that lasted until a reboot. The page reloads itself when it

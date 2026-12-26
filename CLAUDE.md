@@ -237,7 +237,12 @@ Hidden stock features found so far, and the plan to find the rest: HIDDEN-FEATUR
 - `make launcher` (= `tools/build_media_apps.py launcher`), `/npN` deploy,
   `/nqN` rollback, log tags `ldeploy`, `lrecover`, `helpkey`. It prepends
   `media/helpkey.js` to `dist/app.bundle.js`. Test: `tools/test_helpkey.mjs`.
-  DIALER.md's debounce goes into this same entry (one Launcher package).
+  The dialer debounce (DIALER.md) is in this same entry on every phone:
+  `media/dial_debounce.js` + `DIAL_EDIT`, setting `dialer.debounce.cooldown`
+  (the config page writes the keyboard's 123 cooldown there), log tag
+  `ldebounce`, test `tools/test_dial_debounce.mjs`. Deployed on all 3
+  phones 2026-12-25 (Iris and Nokia dropped 44 ms and 23 ms bounces; BLU no
+  bounce yet).
 - The Launcher is the home screen: if it doesn't start, reaching the browser
   for `/nqN` is hard. Compare the phone's launcher zip SHA-256 with
   `vendor/stock/launcher/SHA256SUMS.txt` first.

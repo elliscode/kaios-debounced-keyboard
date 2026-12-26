@@ -34,6 +34,13 @@
  * reads when it starts (so a reboot is needed; no patch). It's a list of
  * {name, manifestUrl}. Always exactly 5: the stock code throws on a 6th.
  *
+ * Dialer cooldown: writes dialer.debounce.cooldown, which the patched
+ * Launcher's dialer reads (media/dial_debounce.js, DIALER.md). It's the
+ * keyboard's 123 cooldown (0 when the debounce is off), written when the
+ * keyboard settings are saved (config.js calls window.__syncDialCooldown) and
+ * each time this page connects, so settings saved before this existed reach
+ * the dialer too. Nothing saved yet: nothing written, the dialer uses 125 ms.
+ *
  * Unlike the rest of the config page this uses the settings service (via
  * libSession + SettingsObserver, as the keyboard's index.html does), because
  * the Launcher can't read the keyboard's localStorage.
@@ -51,6 +58,33 @@
     o.textContent = label;
     select.appendChild(o);
   }
+
+  var DIAL_SETTING = "dialer.debounce.cooldown";
+  var dialPending = null;
+
+  function dialValue(vals) {
+    if (!vals) return null;
+    if (vals.enabled === false) return 0;
+    var n = parseInt(vals.COOLDOWN_123, 10);
+    return isFinite(n) && n >= 0 && n <= 1000 ? n : null;
+  }
+
+  // Resolves to the value the dialer now has, or null if nothing was written.
+  function syncDial() {
+    var v = dialValue(dialPending);
+    dialPending = null;
+    if (v === null) return Promise.resolve(null);
+    return get(DIAL_SETTING).then(function (cur) {
+      if (cur === v) return v;
+      return Promise.resolve(window.SettingsObserver.setValue([{ name: DIAL_SETTING, value: v }]))
+        .then(function () { return v; });
+    }).catch(function () { return null; });
+  }
+
+  window.__syncDialCooldown = function (vals) {
+    dialPending = vals;
+    return ready ? syncDial() : Promise.resolve(null);
+  };
 
   function validUrl(u) { return /^(https?|app):\/\/\S+$/.test(u); }
 
@@ -546,6 +580,11 @@
       clearTimeout(timer);
       window.SettingsObserver.init();
       ready = true;
+      if (!dialPending) {
+        var dc = window.DebounceConfig;
+        try { if (dc && dc.readLocal()) dialPending = dc.values; } catch (e) {}
+      }
+      syncDial();
       if (timedOut) setStatus("Connected late. Press Reload.");
       else sections.forEach(function (s) { s.load(); });
     }).catch(function (e) {

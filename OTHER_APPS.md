@@ -11,7 +11,7 @@ without root and without touching `/system`.
 | Gallery | Opens and lists photos faster | `/ngN` | `/nhN` | `gdeploy`, `grecover`, `gperf` |
 | Video | Opens faster, and fixes the list stopping at 10 videos | `/nvN` | `/nwN` | `vdeploy`, `vrecover`, `vperf` |
 | System | Browser: Top Sites grow by rows of 3, no KaiStore apps row, no `#` help pages or shortcut tips. Outside screen shows the wallpaper. Volume keys do nothing with the lid closed. Quick settings can move to another home screen arrow. Side key (Iris: heart key) can take a screenshot. Notification pop-ups show the whole message, not one cut-off line (Nokia, Iris; the BLU already does) | `/nsN` | `/ntN` | `sdeploy`, `srecover` |
-| Launcher (home screen) | The quick dial key runs an action you pick for 1, 2, 3 presses and a long press, and so do the home screen arrows | `/npN` | `/nqN` | `ldeploy`, `lrecover`, `helpkey` |
+| Launcher (home screen) | The quick dial key runs an action you pick for 1, 2, 3 presses and a long press, and so do the home screen arrows. The dialer drops a bouncing key's repeats (123 cooldown) | `/npN` | `/nqN` | `ldeploy`, `lrecover`, `helpkey`, `ldebounce` |
 | Clock | Alarm and timer tone lists get our own Nuclear (BLU: also its 9 alarm tones the stock list leaves out) | `/naN` | `/nuN` | `adeploy`, `arecover` |
 | Call screen | Fixes the blank call screen (no number, no soft keys, can't answer) that lasts until a reboot | `/noN` | `/njN` | `odeploy`, `orecover`, `csfix` |
 
@@ -110,9 +110,9 @@ settings (`helpkey.action.*`) and apply on the next press, with no reboot.
   the patch, except for the list of installed apps to choose from.
 - Log lines: `adb logcat | grep helpkey`.
 
-How it works and how it was tested: HOMESCREEN.md. The dialer debounce
-(DIALER.md, not built yet) patches the same Launcher package, so it will go
-into this same build.
+How it works and how it was tested: HOMESCREEN.md. The same build also
+gives the dialer the keyboard's 123 cooldown (`media/dial_debounce.js`, log tag
+`ldebounce`, all 3 phones; deployed on all 3 phones 2026-12-25): DIALER.md.
 
 **Be careful with this one too.** The Launcher is the home screen. If a
 patched one doesn't start, it can be hard to get to the browser to run the

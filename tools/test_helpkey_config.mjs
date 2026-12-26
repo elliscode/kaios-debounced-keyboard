@@ -15,7 +15,7 @@ const m = (h) => `http://${h}.localhost/manifest.webmanifest`;
 const SIDE = "home.customization.sidemenu";
 const STOCK = [m("contact"), "http://cached.localhost/maps/manifest.webmanifest", m("googlesearch"), m("youtube"), m("settings")];
 
-async function page(store, dev = "nokia") {
+async function page(store, dev = "nokia", extra = {}) {
   const els = {};
   for (const [, id] of HTML.matchAll(/id="([^"]+)"/g)) {
     assert.ok(!els[id], "duplicate id " + id);
@@ -35,6 +35,7 @@ async function page(store, dev = "nokia") {
       // Like the settings service: values go through JSON.
       setValue: async (l) => { l.forEach((x) => { store[x.name] = JSON.parse(JSON.stringify(x.value)); }); },
     },
+    ...extra,
   };
   vm.runInNewContext(DEV[dev] + SRC, {
     window, setTimeout: () => 0, clearTimeout() {},
@@ -43,7 +44,7 @@ async function page(store, dev = "nokia") {
   await settle();
   const slots = () => [1, 2, 3, 4, 5].map((i) => els["sm-" + i].value);
   const click = async (id) => { els[id].listeners.click(); await settle(); };
-  return { els, slots, click, status: (p) => els[p + "-status"].textContent };
+  return { els, slots, click, window, status: (p) => els[p + "-status"].textContent };
 }
 const APPS = JSON.stringify([{ name: "Camera", manifestUrl: m("camera") }, { name: "Contacts", manifestUrl: m("contact") }]);
 
@@ -231,6 +232,31 @@ await test("outside screen light: BLU only; saves the timeout in seconds, 0 = ne
   store["extlight.timeout"] = 42;
   p = await page(store, "blu");
   assert.equal(p.els["xl-timeout"].value, "180");
+});
+
+await test("dialer cooldown: the 123 cooldown goes to dialer.debounce.cooldown", async () => {
+  const DIAL = "dialer.debounce.cooldown";
+  const saved = (vals) => ({ DebounceConfig: { readLocal: () => !!vals, values: vals } });
+  // Synced when the page connects, from what the keyboard saved.
+  let store = {};
+  await page(store, "nokia", saved({ enabled: true, COOLDOWN_123: 200 }));
+  assert.equal(store[DIAL], 200);
+  store = {};
+  await page(store, "blu", saved({ enabled: false, COOLDOWN_123: 200 }));
+  assert.equal(store[DIAL], 0);
+  // Nothing saved yet, or no DebounceConfig: nothing written (dialer default).
+  store = {};
+  await page(store, "iris", saved(null));
+  assert.ok(!(DIAL in store));
+  await page(store, "iris");
+  assert.ok(!(DIAL in store));
+  // A save writes the new value and reports it; junk writes nothing.
+  const p = await page(store, "nokia", saved({ enabled: true, COOLDOWN_123: 125 }));
+  assert.equal(await p.window.__syncDialCooldown({ enabled: true, COOLDOWN_123: 300 }), 300);
+  assert.equal(store[DIAL], 300);
+  assert.equal(await p.window.__syncDialCooldown({ enabled: true, COOLDOWN_123: "x" }), null);
+  assert.equal(await p.window.__syncDialCooldown({ enabled: true, COOLDOWN_123: 5000 }), null);
+  assert.equal(store[DIAL], 300);
 });
 
 console.log(`test_helpkey_config: ${n} tests passed`);

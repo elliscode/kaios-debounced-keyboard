@@ -74,6 +74,15 @@ TOAST_WRAP_EDIT = (
 
 # Side key "Screenshot" action, System side (Nokia, BLU).
 SCREENSHOT_PREPEND = ("js/hardware_buttons.js", "media/screenshot_system.js")
+# Dialer: the keyboard's same-key cooldown (its 123 value) for the dialer's
+# number field, which never goes through the keyboard. Same stock
+# DialerInput.onKeyDown on all 3 phones (DIALER.md). A dropped press still
+# calls preventDefault so the field doesn't insert it.
+DIAL_PREPEND = ("dist/app.bundle.js", "media/dial_debounce.js")
+DIAL_EDIT = (
+    "dist/app.bundle.js",
+    'case"*":if(e.stopPropagation&&e.stopPropagation(),"0"===n&&void 0!==e.target&&b.isLandscape&&',
+    'case"*":if(e.stopPropagation&&e.stopPropagation(),window.__dialBounce&&window.__dialBounce(n,e.timeStamp)){e.preventDefault&&e.preventDefault();break}if("0"===n&&void 0!==e.target&&b.isLandscape&&')
 
 APPS = {
     "gallery": {
@@ -350,8 +359,10 @@ APPS = {
         # (file in the package, our file prepended to it)
         "prepend": [
             ("dist/app.bundle.js", "media/helpkey.js"),
+            DIAL_PREPEND,
         ],
         "edits": [
+            DIAL_EDIT,
             # 3 presses: QuickDialHelper.register()
             ("dist/app.bundle.js",
              '"triplepress"===t&&SettingsObserver.getValue("quickdialmode.enabled")',
@@ -662,8 +673,10 @@ BLU_APPS = {
         "prepend": [
             ("dist/app.bundle.js", "media/helpkey_blu.js"),
             ("dist/app.bundle.js", "media/helpkey.js"),
+            DIAL_PREPEND,
         ],
         "edits": [
+            DIAL_EDIT,
             # 3 presses: stock added a watcher per key press, so its dialog was
             # requested several times. Add it once.
             ("dist/app.bundle.js",
@@ -747,8 +760,9 @@ IRIS_APPS = {
     "launcher": {
         "deploy_tag": "ldeploy",
         "recover_tag": "lrecover",
-        "prepend": [("dist/app.bundle.js", "media/helpkey.js")],
+        "prepend": [("dist/app.bundle.js", "media/helpkey.js"), DIAL_PREPEND],
         "edits": [
+            DIAL_EDIT,
             ("dist/app.bundle.js",
              'if(!N.customEvtentKey(t,r,O.default)){switch(t){case"ArrowLeft":',
              'if(!(window.__homeKey&&window.__homeKey(e,function(){g.default.query("Sidemenu.itemCount")>0&&g.default.request("openSheet","sidemenu")}))&&!N.customEvtentKey(t,r,O.default)){switch(t){case"ArrowLeft":'),

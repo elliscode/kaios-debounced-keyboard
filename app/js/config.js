@@ -79,7 +79,14 @@
     setStatus(statusEl, "Saving…");
     window.DebounceConfig.saveLocal(v).then(function (vals) {
       render(vals);
-      setStatus(statusEl, "Saved to local storage. The keyboard applies it within ~1 s.");
+      var done = "Saved to local storage. The keyboard applies it within ~1 s.";
+      setStatus(statusEl, done);
+      // The dialer (patched Launcher) uses the 123 cooldown: js/helpkey_config.js.
+      if (window.__syncDialCooldown) {
+        window.__syncDialCooldown(vals).then(function (ms) {
+          if (ms !== null) setStatus(statusEl, done + " Dialer: " + ms + " ms.");
+        });
+      }
     }).catch(function (e) {
       setStatus(statusEl, "Save failed: " + (e && (e.message || e)), true);
     });
